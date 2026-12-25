@@ -6,6 +6,8 @@
   const message = document.querySelector('#game-message');
   const startButton = document.querySelector('#start-button');
   const statusLabel = document.querySelector('#status-label');
+  const soundToggle = document.querySelector('#sound-toggle');
+  const soundLabel = document.querySelector('#sound-label');
   const impactNotice = document.querySelector('#impact-notice');
   const distanceLabel = document.querySelector('#distance');
   const speedLabel = document.querySelector('#speed');
@@ -31,6 +33,19 @@
   const steerLeftButton = document.querySelector('#steer-left');
   const steerRightButton = document.querySelector('#steer-right');
   let impactNoticeTimer;
+  let musicTimer;
+  let musicNoteIndex = 0;
+
+  const sound = {
+    enabled: readSoundPreference(),
+    context: null,
+    master: null,
+    musicGain: null,
+    engineGain: null,
+    engineFilter: null,
+    engineOscillators: [],
+    engineActive: false
+  };
 
   const levelOneCourse = [
     { at: 80, type: 'coin', lane: 0 },
@@ -224,6 +239,7 @@
     spawnTimer: 0,
     collisionCooldown: 0,
     hitFlash: 0,
+    splashSoundCooldown: 0,
     playerX: 0.5,
     playerVelocity: 0,
     playerLean: 0,
@@ -256,6 +272,193 @@
       return Number(localStorage.getItem('boat-sprint-best')) || 0;
     } catch {
       return 0;
+    }
+  }
+
+  function readSoundPreference() {
+    try {
+      const saved = localStorage.getItem('boat-sprint-sound');
+      return saved === null || saved === 'on';
+    } catch {
+      return true;
+    }
+  }
+
+  function updateSoundButton() {
+    const label = sound.enabled ? 'Sound on' : 'Sound off';
+    soundLabel.textContent = label;
+    soundToggle.setAttribute('aria-pressed', String(sound.enabled));
+    soundToggle.setAttribute('aria-label', sound.enabled ? 'Mute sound' : 'Turn sound on');
+    soundToggle.title = sound.enabled ? 'Mute sound' : 'Turn sound on';
+  }
+
+  function initializeAudio() {
+    if (!sound.enabled) return null;
+    if (sound.context) {
+      if (sound.context.state === 'suspended') void sound.context.resume();
+      return sound.context;
+    }
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      sound.enabled = false;
+      updateSoundButton();
+      return null;
+    }
+
+    try {
+      const context = new AudioContextClass();
+      sound.context = context;
+      sound.master = context.createGain();
+      sound.master.gain.value = 0.42;
+      sound.master.connect(context.destination);
+
+      sound.musicGain = context.createGain();
+      sound.musicGain.gain.value = 0.42;
+      sound.musicGain.connect(sound.master);
+      [110, 146.83, 196].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = index === 1 ? 'triangle' : 'sine';
+        oscillator.frequency.value = frequency;
+        gain.gain.value = 0.035;
+        oscillator.connect(gain);
+        gain.connect(sound.musicGain);
+        oscillator.start();
+      });
+
+      sound.engineFilter = context.createBiquadFilter();
+      sound.engineFilter.type = 'lowpass';
+      sound.engineFilter.frequency.value = 420;
+      sound.engineGain = context.createGain();
+      sound.engineGain.gain.value = 0.0001;
+      sound.engineFilter.connect(sound.engineGain);
+      sound.engineGain.connect(sound.master);
+      sound.engineOscillators = [
+        { oscillator: context.createOscillator(), multiplier: 1, detune: -4 },
+        { oscillator: context.createOscillator(), multiplier: 0.51, detune: 5 }
+      ];
+      for (const engineVoice of sound.engineOscillators) {
+        engineVoice.oscillator.type = 'sawtooth';
+        engineVoice.oscillator.detune.value = engineVoice.detune;
+        engineVoice.oscillator.frequency.value = 70 * engineVoice.multiplier;
+        engineVoice.oscillator.connect(sound.engineFilter);
+        engineVoice.oscillator.start();
+      }
+      void context.resume();
+      return context;
+    } catch {
+      sound.enabled = false;
+      updateSoundButton();
+      return null;
+    }
+  }
+
+  function playTone(frequency, duration, type = 'sine', volume = 0.08, delay = 0) {
+    const context = initializeAudio();
+    if (!context || !sound.enabled || !sound.master) return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const start = context.currentTime + delay;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(sound.master);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  }
+
+  function playNoise(duration, cutoff, volume) {
+    const context = initializeAudio();
+    if (!context || !sound.enabled || !sound.master) return;
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoff;
+    gain.gain.setValueAtTime(Math.max(0.0001, volume), context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(sound.master);
+    source.start();
+    source.stop(context.currentTime + duration);
+  }
+
+  function startMusic() {
+    if (!initializeAudio() || musicTimer) return;
+    const melody = [329.63, 392, 440, 392, 293.66, 349.23, 392, 261.63];
+    const playNextNote = () => {
+      if (!sound.enabled) return;
+      playTone(melody[musicNoteIndex % melody.length], 0.48, 'sine', 0.018);
+      if (musicNoteIndex % 4 === 0) playTone(melody[musicNoteIndex % melody.length] / 2, 0.62, 'triangle', 0.012, 0.04);
+      musicNoteIndex += 1;
+    };
+    playNextNote();
+    musicTimer = window.setInterval(playNextNote, 620);
+  }
+
+  function startSoundscape() {
+    const context = initializeAudio();
+    if (!context) return;
+    sound.master.gain.setTargetAtTime(0.42, context.currentTime, 0.04);
+    startMusic();
+    sound.engineActive = true;
+    updateEngineSound(game.speed, true);
+  }
+
+  function updateEngineSound(speed, active) {
+    if (!sound.context || !sound.engineGain || !sound.enabled) return;
+    const context = sound.context;
+    const targetGain = active ? 0.045 : 0.0001;
+    sound.engineGain.gain.setTargetAtTime(targetGain, context.currentTime, active ? 0.12 : 0.2);
+    sound.engineFilter.frequency.setTargetAtTime(260 + speed * 10, context.currentTime, 0.14);
+    for (const engineVoice of sound.engineOscillators) {
+      engineVoice.oscillator.frequency.setTargetAtTime((48 + speed * 2.5) * engineVoice.multiplier, context.currentTime, 0.1);
+    }
+  }
+
+  function playCoinSound() {
+    playTone(740, 0.12, 'sine', 0.08);
+    playTone(988, 0.2, 'sine', 0.065, 0.08);
+  }
+
+  function playSplashSound() {
+    playNoise(0.22, 1100, 0.045);
+    playTone(180, 0.16, 'sine', 0.025);
+  }
+
+  function playCollisionSound() {
+    playNoise(0.3, 360, 0.11);
+    playTone(82, 0.24, 'triangle', 0.08);
+  }
+
+  function playPowerupSound(type) {
+    const firstNote = type === 'shield' ? 523.25 : type === 'coinBonus' ? 659.25 : 440;
+    playTone(firstNote, 0.16, 'triangle', 0.07);
+    playTone(firstNote * 1.5, 0.24, 'sine', 0.06, 0.1);
+  }
+
+  function toggleSound() {
+    sound.enabled = !sound.enabled;
+    try {
+      localStorage.setItem('boat-sprint-sound', sound.enabled ? 'on' : 'off');
+    } catch {
+      // Audio still works when preference storage is unavailable.
+    }
+    updateSoundButton();
+    if (sound.enabled) {
+      startSoundscape();
+      updateEngineSound(game.speed, game.state === 'running');
+    } else if (sound.master && sound.context) {
+      sound.master.gain.setTargetAtTime(0.0001, sound.context.currentTime, 0.04);
     }
   }
 
@@ -359,6 +562,7 @@
     game.spawnTimer = 1.8;
     game.collisionCooldown = 0;
     game.hitFlash = 0;
+    game.splashSoundCooldown = 0;
     game.playerX = 0.5;
     game.playerVelocity = 0;
     game.playerLean = 0;
@@ -386,6 +590,7 @@
     raceTimeLabel.textContent = '00:00.0';
     statusLabel.textContent = 'ON THE WATER · LEVEL ' + game.level;
     message.classList.add('is-hidden');
+    if (sound.enabled) startSoundscape();
   }
 
   function endRun() {
@@ -476,9 +681,11 @@
       game.coins += 5;
       coinCountLabel.textContent = String(game.coins);
       pulseHud(coinReadout);
+      playCoinSound();
     }
     updatePowerupStatus();
     addImpactSplash(x, y, type === 'shield' ? '#b5c9ff' : type === 'coinBonus' ? '#ffd76b' : '#7bffff');
+    playPowerupSound(type);
     impactNotice.textContent = config.label;
     impactNotice.classList.add('is-visible');
     window.clearTimeout(impactNoticeTimer);
@@ -578,9 +785,11 @@
           pulseHud(scoreReadout);
           game.distance += 30;
           addWake(obstacleX, obstacle.y, 14, '#ffdf78');
+          playCoinSound();
         } else if (obstacle.type === 'buoy') {
           game.distance += 45;
           addWake(obstacleX, obstacle.y, 12);
+          playSplashSound();
         }
       } else if (obstacle.type === 'rock' || obstacle.type === 'log') {
         let collisionX = obstacle.radius + 12;
@@ -598,6 +807,7 @@
             if (game.powerups.shield > 0) {
               game.hitFlash = 0.55;
               addImpactSplash(boatX, boatY, '#b5c9ff');
+              playPowerupSound('shield');
               impactNotice.textContent = 'SHIELD ABSORBED IMPACT';
               impactNotice.classList.add('is-visible');
               window.clearTimeout(impactNoticeTimer);
@@ -608,6 +818,7 @@
               game.hitFlash = 1;
               game.playerVelocity *= -0.35;
               addImpactSplash(boatX, boatY);
+              playCollisionSound();
               showImpactNotice(speedLoss);
             }
           }
@@ -616,7 +827,14 @@
     }
     game.obstacles = game.obstacles.filter((obstacle) => obstacle.y < game.height + 45 && !obstacle.collected);
 
-    if (Math.random() < delta * 20) addWake(boatX, boatY + 20, 1);
+    game.splashSoundCooldown = Math.max(0, game.splashSoundCooldown - delta);
+    if (Math.random() < delta * 20) {
+      addWake(boatX, boatY + 20, 1);
+      if (game.splashSoundCooldown === 0) {
+        playSplashSound();
+        game.splashSoundCooldown = 0.85;
+      }
+    }
     for (const particle of game.particles) {
       particle.x += particle.vx * delta;
       particle.y += particle.vy * delta;
@@ -1254,6 +1472,7 @@
     game.lastFrame = timestamp;
     game.visualTime += delta;
     update(delta);
+    updateEngineSound(game.speed, game.state === 'running');
     render();
     requestAnimationFrame(frame);
   }
@@ -1277,6 +1496,7 @@
     else startRun(game.level);
   });
   titleStartButton.addEventListener('click', () => startRun(1));
+  soundToggle.addEventListener('click', toggleSound);
 
   function bindTouchButton(button, direction) {
     button.addEventListener('pointerdown', (event) => {
@@ -1293,6 +1513,7 @@
   bindTouchButton(steerLeftButton, 'left');
   bindTouchButton(steerRightButton, 'right');
 
+  updateSoundButton();
   resizeCanvas();
   requestAnimationFrame(frame);
 })();
