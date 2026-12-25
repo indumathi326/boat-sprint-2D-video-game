@@ -11,9 +11,14 @@
   const speedLabel = document.querySelector('#speed');
   const raceTimeLabel = document.querySelector('#race-time');
   const coinCountLabel = document.querySelector('#coin-count');
+  const currentLevelLabel = document.querySelector('#current-level');
+  const racePositionLabel = document.querySelector('#race-position');
+  const scoreReadout = document.querySelector('.score-readout');
+  const coinReadout = document.querySelector('.coin-readout');
+  const speedReadout = document.querySelector('.speed-readout');
+  const positionReadout = document.querySelector('.position-readout');
   const levelProgressLabel = document.querySelector('#level-progress');
   const levelProgressFill = document.querySelector('#level-progress-fill');
-  const levelNameLabel = document.querySelector('#level-name');
   const powerupElements = {
     boost: { chip: document.querySelector('#boost-status'), timer: document.querySelector('#boost-timer') },
     shield: { chip: document.querySelector('#shield-status'), timer: document.querySelector('#shield-timer') },
@@ -195,9 +200,9 @@
     5: { distance: 2500, baseSpeed: 46, acceleration: 0.82, maxSpeed: 64, boostMaxSpeed: 84, obstacleMultiplier: 1.5, course: levelFiveCourse }
   };
   const opponentProfiles = [
-    { name: 'RIPTIDE', code: 'R1', color: '#f08c59', pace: 1.08, startGap: 42, lane: -0.42 },
-    { name: 'REEF', code: 'R2', color: '#f4d064', pace: 0.94, startGap: -34, lane: 0.42 },
-    { name: 'COMET', code: 'R3', color: '#ac9be8', pace: 1.03, startGap: 12, lane: 0.04 }
+    { name: 'RIPTIDE', code: 'R1', color: '#f08c59', pace: 1.14, startGap: -32, lane: -0.42 },
+    { name: 'REEF', code: 'R2', color: '#f4d064', pace: 0.92, startGap: 55, lane: 0.42 },
+    { name: 'COMET', code: 'R3', color: '#ac9be8', pace: 1.04, startGap: 10, lane: 0.04 }
   ];
 
   const game = {
@@ -222,6 +227,7 @@
     playerX: 0.5,
     playerVelocity: 0,
     playerLean: 0,
+    position: 1,
     opponents: [],
     obstacles: [],
     particles: [],
@@ -266,6 +272,21 @@
     const minutes = String(Math.floor(tenths / 600)).padStart(2, '0');
     const secondsPart = String(Math.floor(tenths / 10) % 60).padStart(2, '0');
     return `${minutes}:${secondsPart}.${tenths % 10}`;
+  }
+
+  function pulseHud(element) {
+    element.classList.remove('is-pulsing');
+    void element.offsetWidth;
+    element.classList.add('is-pulsing');
+    window.setTimeout(() => element.classList.remove('is-pulsing'), 520);
+  }
+
+  function updateRacePosition(animate = true) {
+    const position = 1 + game.opponents.filter((opponent) => opponent.progress > game.courseProgress).length;
+    if (animate && position !== game.position) pulseHud(positionReadout);
+    game.position = position;
+    const suffix = position === 1 ? 'ST' : position === 2 ? 'ND' : position === 3 ? 'RD' : 'TH';
+    racePositionLabel.textContent = position + suffix;
   }
 
   function resizeCanvas() {
@@ -332,6 +353,7 @@
     game.courseIndex = 0;
     game.coins = 0;
     game.speed = level.baseSpeed;
+    speedReadout.classList.remove('is-boosted', 'is-hit');
     game.powerups = { boost: 0, shield: 0, coinBonus: 0 };
     game.scroll = 0;
     game.spawnTimer = 1.8;
@@ -347,13 +369,14 @@
       laneTimer: 1.5 + index * 0.8,
       phase: index * 2.1
     }));
+    updateRacePosition(false);
     game.obstacles = [];
     game.particles = [];
     window.clearTimeout(impactNoticeTimer);
     impactNotice.classList.remove('is-visible');
     titleScreen.classList.add('is-hidden');
     distanceLabel.textContent = '0';
-    levelNameLabel.textContent = 'LEVEL ' + game.level;
+    currentLevelLabel.textContent = String(game.level);
     levelProgressLabel.textContent = '0';
     document.querySelector('.course-progress').setAttribute('aria-label', 'Level ' + game.level + ' race progress');
     levelProgressFill.style.width = '0%';
@@ -452,6 +475,7 @@
     if (type === 'coinBonus') {
       game.coins += 5;
       coinCountLabel.textContent = String(game.coins);
+      pulseHud(coinReadout);
     }
     updatePowerupStatus();
     addImpactSplash(x, y, type === 'shield' ? '#b5c9ff' : type === 'coinBonus' ? '#ffd76b' : '#7bffff');
@@ -507,6 +531,7 @@
       }
       opponent.lane += (opponent.targetLane - opponent.lane) * Math.min(delta * 0.65, 1);
     }
+    updateRacePosition();
 
     const steering = Number(game.keys.right) - Number(game.keys.left);
     const maxSteeringSpeed = 0.72;
@@ -549,6 +574,8 @@
           const coinsCollected = game.powerups.coinBonus > 0 ? 2 : 1;
           game.coins += coinsCollected;
           coinCountLabel.textContent = String(game.coins);
+          pulseHud(coinReadout);
+          pulseHud(scoreReadout);
           game.distance += 30;
           addWake(obstacleX, obstacle.y, 14, '#ffdf78');
         } else if (obstacle.type === 'buoy') {
@@ -599,6 +626,8 @@
     distanceLabel.textContent = String(Math.floor(game.distance));
     speedLabel.textContent = String(Math.round(game.speed));
     raceTimeLabel.textContent = formatRaceTime(game.elapsed);
+    speedReadout.classList.toggle('is-boosted', game.powerups.boost > 0);
+    speedReadout.classList.toggle('is-hit', game.hitFlash > 0);
     const progressPercent = Math.floor((game.courseProgress / level.distance) * 100);
     levelProgressLabel.textContent = String(progressPercent);
     levelProgressFill.style.width = `${progressPercent}%`;
