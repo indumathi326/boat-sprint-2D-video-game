@@ -40,8 +40,10 @@
     water: '#167bb0',
     waterLight: '#56c7d5',
     foam: 'rgba(209, 248, 245, .27)',
-    boat: '#f3e5c4',
-    boatShadow: '#123e41',
+    boat: '#e6f3e7',
+    boatShadow: '#0b3e4a',
+    boatDeck: '#17a6ae',
+    boatTrim: '#ff8065',
     coral: '#ff8065',
     buoy: '#f3d76d'
   };
@@ -368,38 +370,128 @@
 
   function drawBoat() {
     const x = game.playerX * game.width;
-    const y = game.height * 0.77;
+    const y = game.height * 0.77 + Math.sin(game.visualTime * 3.1) * 1.8;
+    const wakePulse = 0.72 + Math.sin(game.visualTime * 5.2) * 0.12;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(game.playerLean * 0.16);
-    ctx.fillStyle = 'rgba(4, 39, 43, .35)';
+    ctx.rotate(game.playerLean * 0.2);
+
+    ctx.globalAlpha = wakePulse;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(221, 255, 244, .5)';
     ctx.beginPath();
-    ctx.ellipse(3, 12, 17, 31, 0, 0, Math.PI * 2);
+    ctx.moveTo(-8, 19);
+    ctx.bezierCurveTo(-13, 30, -15 + Math.sin(game.visualTime * 2) * 3, 40, -22, 53);
+    ctx.moveTo(8, 19);
+    ctx.bezierCurveTo(13, 30, 15 + Math.sin(game.visualTime * 2) * 3, 40, 22, 53);
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255, 255, 229, .75)';
+    ctx.beginPath();
+    ctx.moveTo(-4, 28);
+    ctx.quadraticCurveTo(-11, 39, -14, 49);
+    ctx.moveTo(4, 28);
+    ctx.quadraticCurveTo(11, 39, 14, 49);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(3, 43, 53, .38)';
+    ctx.beginPath();
+    ctx.ellipse(3, 10, 17, 31, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = colors.boat;
+    const hullGradient = ctx.createLinearGradient(-16, 0, 16, 0);
+    hullGradient.addColorStop(0, '#b9d9d2');
+    hullGradient.addColorStop(0.24, colors.boat);
+    hullGradient.addColorStop(0.72, '#fff8dc');
+    hullGradient.addColorStop(1, '#93c6c5');
+    ctx.fillStyle = hullGradient;
     ctx.beginPath();
-    ctx.moveTo(0, -30);
-    ctx.quadraticCurveTo(13, -14, 13, 7);
-    ctx.lineTo(7, 24);
-    ctx.quadraticCurveTo(0, 30, -7, 24);
-    ctx.lineTo(-13, 7);
-    ctx.quadraticCurveTo(-13, -14, 0, -30);
+    ctx.moveTo(0, -38);
+    ctx.quadraticCurveTo(17, -17, 15, 10);
+    ctx.lineTo(9, 29);
+    ctx.quadraticCurveTo(0, 37, -9, 29);
+    ctx.lineTo(-15, 10);
+    ctx.quadraticCurveTo(-17, -17, 0, -38);
     ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#f9ffe7';
+    ctx.stroke();
 
-    ctx.fillStyle = '#d1ad72';
+    const deckGradient = ctx.createLinearGradient(0, -19, 0, 30);
+    deckGradient.addColorStop(0, '#ff9a6c');
+    deckGradient.addColorStop(0.18, colors.boatTrim);
+    deckGradient.addColorStop(0.2, colors.boatDeck);
+    deckGradient.addColorStop(1, '#087987');
+    ctx.fillStyle = deckGradient;
     ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(7, -5);
-    ctx.lineTo(5, 10);
-    ctx.lineTo(-5, 10);
-    ctx.lineTo(-7, -5);
+    ctx.moveTo(0, -29);
+    ctx.quadraticCurveTo(12, -11, 11, 10);
+    ctx.lineTo(6, 26);
+    ctx.quadraticCurveTo(0, 31, -6, 26);
+    ctx.lineTo(-11, 10);
+    ctx.quadraticCurveTo(-12, -11, 0, -29);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = colors.boatShadow;
-    ctx.fillRect(-5, -3, 10, 8);
-    ctx.fillStyle = '#d7f0cb';
-    ctx.fillRect(-4, -2, 8, 2);
+
+    ctx.strokeStyle = 'rgba(255, 246, 215, .82)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -31);
+    ctx.lineTo(0, -20);
+    ctx.stroke();
+
+    ctx.fillStyle = '#123d4d';
+    ctx.beginPath();
+    ctx.moveTo(-7, -15);
+    ctx.quadraticCurveTo(0, -20, 7, -15);
+    ctx.lineTo(8, -2);
+    ctx.quadraticCurveTo(0, 2, -8, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#80dce0';
+    ctx.beginPath();
+    ctx.moveTo(-5, -13);
+    ctx.quadraticCurveTo(0, -16, 5, -13);
+    ctx.lineTo(5, -7);
+    ctx.lineTo(-5, -7);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 128, 101, .92)';
+    ctx.beginPath();
+    ctx.moveTo(-10, 13);
+    ctx.lineTo(-6, 25);
+    ctx.lineTo(-2, 28);
+    ctx.lineTo(-6, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(10, 13);
+    ctx.lineTo(6, 25);
+    ctx.lineTo(2, 28);
+    ctx.lineTo(6, 13);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ffd77d';
+    ctx.beginPath();
+    ctx.ellipse(0, -33, 2.2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spray = 0.55 + (Math.sin(game.visualTime * 8) + 1) * 0.18;
+    ctx.globalAlpha = spray;
+    ctx.fillStyle = '#f2fff0';
+    for (const side of [-1, 1]) {
+      const flicker = Math.sin(game.visualTime * 9 + side) * 2;
+      ctx.beginPath();
+      ctx.ellipse(side * (14 + flicker), 16, 2.2, 1.2, side * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(side * (17 - flicker), 22, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
