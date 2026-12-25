@@ -10,6 +10,7 @@
   const distanceLabel = document.querySelector('#distance');
   const speedLabel = document.querySelector('#speed');
   const raceTimeLabel = document.querySelector('#race-time');
+  const coinCountLabel = document.querySelector('#coin-count');
   const bestLabel = document.querySelector('#best');
   const messageKicker = document.querySelector('#message-kicker');
   const messageTitle = document.querySelector('#message-title');
@@ -27,6 +28,7 @@
     visualTime: 0,
     elapsed: 0,
     distance: 0,
+    coins: 0,
     speed: 18,
     scroll: 0,
     spawnTimer: 0,
@@ -106,12 +108,12 @@
     const halfWidth = riverHalfWidth(y) * 0.76;
     const offset = (Math.random() * 1.3 - 0.65) * halfWidth;
     const typeRoll = Math.random();
-    const type = typeRoll < 0.38 ? 'rock' : typeRoll < 0.7 ? 'log' : 'buoy';
+    const type = typeRoll < 0.32 ? 'rock' : typeRoll < 0.58 ? 'log' : typeRoll < 0.82 ? 'buoy' : 'coin';
     const length = type === 'log' ? 38 + Math.random() * 18 : 0;
     game.obstacles.push({
       x: (center + offset) / game.width,
       y,
-      radius: type === 'rock' ? 12 + Math.random() * 7 : 10,
+      radius: type === 'rock' ? 12 + Math.random() * 7 : type === 'coin' ? 9 : 10,
       length,
       thickness: type === 'log' ? 10 + Math.random() * 4 : 0,
       rotation: type === 'log' ? (Math.random() - 0.5) * 0.9 : 0,
@@ -125,6 +127,7 @@
     game.state = 'running';
     game.elapsed = 0;
     game.distance = 0;
+    game.coins = 0;
     game.speed = 18;
     game.scroll = 0;
     game.spawnTimer = 1.8;
@@ -139,6 +142,7 @@
     impactNotice.classList.remove('is-visible');
     titleScreen.classList.add('is-hidden');
     distanceLabel.textContent = '0';
+    coinCountLabel.textContent = '0';
     speedLabel.textContent = '18';
     raceTimeLabel.textContent = '00:00.0';
     statusLabel.textContent = 'ON THE WATER';
@@ -161,7 +165,7 @@
     message.classList.remove('is-hidden');
   }
 
-  function addWake(x, y, amount = 4) {
+  function addWake(x, y, amount = 4, color = '#dcf4e4') {
     for (let index = 0; index < amount; index += 1) {
       game.particles.push({
         x: x + (Math.random() - 0.5) * 18,
@@ -170,7 +174,8 @@
         vy: 20 + Math.random() * 35,
         life: 0.3 + Math.random() * 0.35,
         maxLife: 0.65,
-        size: 1 + Math.random() * 2
+        size: 1 + Math.random() * 2,
+        color
       });
     }
   }
@@ -237,10 +242,18 @@
     for (const obstacle of game.obstacles) {
       obstacle.y += speed * delta * 43;
       const obstacleX = obstacle.x * game.width;
-      if (obstacle.type === 'buoy' && !obstacle.collected && Math.abs(obstacle.y - boatY) < 23 && Math.abs(obstacleX - boatX) < 23) {
+      const collectRange = obstacle.type === 'coin' ? 20 : 23;
+      if ((obstacle.type === 'buoy' || obstacle.type === 'coin') && !obstacle.collected && Math.abs(obstacle.y - boatY) < collectRange && Math.abs(obstacleX - boatX) < collectRange) {
         obstacle.collected = true;
-        game.distance += 45;
-        addWake(obstacleX, obstacle.y, 12);
+        if (obstacle.type === 'coin') {
+          game.coins += 1;
+          coinCountLabel.textContent = String(game.coins);
+          game.distance += 30;
+          addWake(obstacleX, obstacle.y, 14, '#ffdf78');
+        } else {
+          game.distance += 45;
+          addWake(obstacleX, obstacle.y, 12);
+        }
       } else if (obstacle.type === 'rock' || obstacle.type === 'log') {
         let collisionX = obstacle.radius + 12;
         let collisionY = obstacle.radius + 9;
@@ -414,7 +427,31 @@
     ctx.save();
     if (obstacle.hit) ctx.globalAlpha = 0.42;
     ctx.translate(x, y + bob);
-    if (obstacle.type === 'buoy') {
+    if (obstacle.type === 'coin') {
+      const spin = Math.max(0.16, Math.abs(Math.cos(game.visualTime * 5 + obstacle.phase)));
+      const coinWidth = 3 + spin * 6;
+      ctx.fillStyle = 'rgba(7, 44, 48, .28)';
+      ctx.beginPath();
+      ctx.ellipse(2, 8, 10, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const coinGradient = ctx.createLinearGradient(0, -9, 0, 9);
+      coinGradient.addColorStop(0, '#fff2a4');
+      coinGradient.addColorStop(0.42, '#f4c342');
+      coinGradient.addColorStop(1, '#c77a18');
+      ctx.fillStyle = coinGradient;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, coinWidth, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff0a0';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (spin > 0.55) {
+        ctx.strokeStyle = 'rgba(255, 255, 215, .82)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, coinWidth * 0.45, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (obstacle.type === 'buoy') {
       ctx.fillStyle = 'rgba(7, 44, 48, .28)';
       ctx.beginPath();
       ctx.ellipse(2, 8, 11, 5, 0, 0, Math.PI * 2);
