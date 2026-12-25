@@ -1,6 +1,8 @@
 (() => {
   const canvas = document.querySelector('#game-canvas');
   const ctx = canvas.getContext('2d');
+  const titleScreen = document.querySelector('#title-screen');
+  const titleStartButton = document.querySelector('#title-start-button');
   const message = document.querySelector('#game-message');
   const startButton = document.querySelector('#start-button');
   const statusLabel = document.querySelector('#status-label');
@@ -105,6 +107,7 @@
     game.playerLean = 0;
     game.obstacles = [];
     game.particles = [];
+    titleScreen.classList.add('is-hidden');
     distanceLabel.textContent = '0';
     speedLabel.textContent = '18';
     statusLabel.textContent = 'ON THE WATER';
@@ -374,6 +377,7 @@
   window.addEventListener('blur', () => { game.keys.left = false; game.keys.right = false; });
   window.addEventListener('resize', resizeCanvas);
   startButton.addEventListener('click', startRun);
+  titleStartButton.addEventListener('click', startRun);
 
   function bindTouchButton(button, direction) {
     button.addEventListener('pointerdown', (event) => {

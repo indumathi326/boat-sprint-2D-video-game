@@ -37,7 +37,7 @@
           <div class="hud-item best-readout"><span class="hud-label">BEST RUN</span><strong><span id="best">0</span><small>m</small></strong></div>
         </div>
 
-        <div class="game-message" id="game-message">
+        <div class="game-message is-hidden" id="game-message">
           <div class="message-rule"></div>
           <p class="eyebrow" id="message-kicker">CLEAR WATER AHEAD</p>
           <h2 id="message-title">Ready to<br><em>make waves?</em></h2>
@@ -62,5 +62,69 @@
       </footer>
     </section>
   </main>
+
+  <section class="title-screen" id="title-screen" role="dialog" aria-modal="true" aria-labelledby="title-heading">
+    <header class="title-topbar">
+      <a class="title-brand" href="#game" aria-label="Boat Sprint">
+        <span class="title-brand-mark" aria-hidden="true">B</span>
+        <span>BOAT <b>SPRINT</b></span>
+      </a>
+      <span class="title-edition"><i></i> SOLO RIVER RUN <b>01</b></span>
+    </header>
+
+    <div class="title-water" aria-hidden="true"></div>
+    <svg class="title-boat" viewBox="0 0 560 460" role="img" aria-label="Illustration of a speedboat cutting through ocean water">
+      <defs>
+        <linearGradient id="hull" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff3d3" />
+          <stop offset="1" stop-color="#c9d9bd" />
+        </linearGradient>
+        <linearGradient id="deck" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e6b86e" />
+          <stop offset="1" stop-color="#a86b45" />
+        </linearGradient>
+      </defs>
+      <g class="boat-wake" fill="none" stroke-linecap="round">
+        <path d="M212 212C144 237 105 286 67 345" stroke="#d4f1d2" stroke-opacity=".42" stroke-width="3" />
+        <path d="M348 212C416 237 455 286 493 345" stroke="#d4f1d2" stroke-opacity=".42" stroke-width="3" />
+        <path d="M174 262C123 284 106 310 91 338M386 262C437 284 454 310 469 338" stroke="#b8e667" stroke-opacity=".55" stroke-width="2" />
+        <path d="M228 289C202 324 190 355 180 390M332 289C358 324 370 355 380 390" stroke="#d4f1d2" stroke-opacity=".32" stroke-width="2" />
+        <path d="M107 184C141 174 166 174 192 181M453 184C419 174 394 174 368 181" stroke="#d4f1d2" stroke-opacity=".3" stroke-width="2" />
+      </g>
+      <ellipse cx="282" cy="235" rx="71" ry="165" fill="#063c42" fill-opacity=".42" transform="rotate(18 282 235)" />
+      <g transform="rotate(18 280 225)">
+        <path d="M280 49C319 94 348 163 351 230C354 294 331 351 280 402C229 351 206 294 209 230C212 163 241 94 280 49Z" fill="url(#hull)" stroke="#fff8df" stroke-width="3" />
+        <path d="M280 94C309 133 327 183 328 231C329 274 313 317 280 350C247 317 231 274 232 231C233 183 251 133 280 94Z" fill="url(#deck)" />
+        <path d="M280 112C297 137 307 164 310 190L250 190C253 164 263 137 280 112Z" fill="#173f42" />
+        <path d="M250 197H310L304 239H256Z" fill="#e9eee0" />
+        <path d="M259 204H301L298 225H262Z" fill="#316a67" />
+        <path d="M280 193V235M251 217H309" stroke="#c5d2bb" stroke-width="2" />
+        <path d="M263 248H297L292 287H268Z" fill="#214b4d" />
+        <path d="M273 255H287V279H273Z" fill="#d9e3cb" />
+        <path d="M280 71L287 91H273Z" fill="#b8e667" />
+        <path d="M280 350V378" stroke="#b8e667" stroke-width="3" stroke-linecap="round" />
+      </g>
+      <g class="spray" fill="#efffe1" fill-opacity=".8">
+        <circle cx="177" cy="205" r="3" /><circle cx="162" cy="222" r="2" /><circle cx="390" cy="196" r="3" /><circle cx="405" cy="215" r="2" />
+        <circle cx="213" cy="340" r="2" /><circle cx="349" cy="350" r="2" /><circle cx="135" cy="310" r="2" /><circle cx="427" cy="312" r="2" />
+      </g>
+    </svg>
+
+    <div class="title-copy">
+      <p class="title-kicker"><span>01</span> THE CURRENT IS CALLING</p>
+      <h1 id="title-heading">BOAT<br><em>SPRINT</em></h1>
+      <p class="title-description">Take the helm. Read the water.<br>Make every second count.</p>
+      <button class="title-start-button" id="title-start-button" type="button">
+        <span>START GAME</span><span class="title-button-arrow" aria-hidden="true">↗</span>
+      </button>
+      <p class="title-controls"><span>←</span> <span>→</span> &nbsp; OR &nbsp; <b>A</b> <b>D</b> <i>TO STEER</i></p>
+    </div>
+
+    <footer class="title-footer">
+      <span>FIND THE OPEN WATER</span>
+      <span class="title-footer-mark">BOAT SPRINT <b>·</b> EST. 2026</span>
+      <span>AVOID ROCKS · COLLECT BUOYS</span>
+    </footer>
+  </section>
 </body>
 </html>
