@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#092b32">
+  <meta name="description" content="Take the helm and sprint downriver in Boat Sprint.">
+  <title>Boat Sprint</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="#game" aria-label="Boat Sprint home">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span>BOAT <b>SPRINT</b></span>
+      </a>
+      <div class="run-status"><span class="status-dot" aria-hidden="true"></span><span id="status-label">READY AT THE DOCK</span></div>
+    </header>
+
+    <section class="game-layout" id="game" aria-label="Boat Sprint game">
+      <div class="game-heading">
+        <div>
+          <p class="eyebrow">RIVER RUN · 01</p>
+          <h1>Find your <em>line.</em></h1>
+        </div>
+        <p class="heading-note">Keep clear of the rocks.<br>Collect the channel markers.</p>
+      </div>
+
+      <div class="game-frame">
+        <canvas id="game-canvas" aria-label="Top-down river boat game. Use the left and right arrow keys to steer." role="img"></canvas>
+
+        <div class="hud" aria-live="polite">
+          <div class="hud-item"><span class="hud-label">DISTANCE</span><strong><span id="distance">0</span><small>m</small></strong></div>
+          <div class="hud-item speed-readout"><span class="hud-label">SPEED</span><strong><span id="speed">0</span><small>kn</small></strong></div>
+          <div class="hud-item best-readout"><span class="hud-label">BEST RUN</span><strong><span id="best">0</span><small>m</small></strong></div>
+        </div>
+
+        <div class="game-message" id="game-message">
+          <div class="message-rule"></div>
+          <p class="eyebrow" id="message-kicker">CLEAR WATER AHEAD</p>
+          <h2 id="message-title">Ready to<br><em>make waves?</em></h2>
+          <p class="message-copy" id="message-copy">Steer through the channel and see how far you can go.</p>
+          <button class="start-button" id="start-button" type="button">Start your run <span aria-hidden="true">→</span></button>
+          <p class="key-hint">ARROW KEYS <span>OR</span> A / D TO STEER</p>
+        </div>
+
+        <div class="mobile-controls" aria-label="Touch steering controls">
+          <button class="steer-button" id="steer-left" type="button" aria-label="Steer left">←</button>
+          <button class="steer-button" id="steer-right" type="button" aria-label="Steer right">→</button>
+        </div>
+
+        <div class="edge-label edge-label-left" aria-hidden="true">UPRIVER <span>↑</span></div>
+        <div class="edge-label edge-label-right" aria-hidden="true">EST. 2026</div>
+      </div>
+
+      <footer class="game-footer">
+        <span>THE CURRENT IS YOURS</span>
+        <span class="footer-center"><i aria-hidden="true"></i> A QUICK RIVER SPRINT</span>
+        <span>AVOID THE ROCKS · GRAB THE BUOYS</span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>
