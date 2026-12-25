@@ -38,6 +38,11 @@
           <div class="hud-item coin-readout"><span class="hud-label">COINS</span><strong id="coin-count">0</strong></div>
           <div class="hud-item best-readout"><span class="hud-label">BEST RUN</span><strong><span id="best">0</span><small>m</small></strong></div>
         </div>
+        <div class="powerup-status" id="powerup-status" aria-label="Active power-ups">
+          <div class="powerup-chip boost-chip" id="boost-status" hidden><span class="powerup-icon" aria-hidden="true">↗</span><span class="powerup-name">BOOST</span><span class="powerup-timer" id="boost-timer">0.0s</span></div>
+          <div class="powerup-chip shield-chip" id="shield-status" hidden><span class="powerup-icon" aria-hidden="true">◇</span><span class="powerup-name">SHIELD</span><span class="powerup-timer" id="shield-timer">0.0s</span></div>
+          <div class="powerup-chip coin-bonus-chip" id="coin-bonus-status" hidden><span class="powerup-icon" aria-hidden="true">¢</span><span class="powerup-name">COIN BONUS</span><span class="powerup-timer" id="coin-bonus-timer">0.0s</span></div>
+        </div>
         <div class="impact-notice" id="impact-notice" aria-live="polite"></div>
 
         <div class="game-message is-hidden" id="game-message">

@@ -11,6 +11,11 @@
   const speedLabel = document.querySelector('#speed');
   const raceTimeLabel = document.querySelector('#race-time');
   const coinCountLabel = document.querySelector('#coin-count');
+  const powerupElements = {
+    boost: { chip: document.querySelector('#boost-status'), timer: document.querySelector('#boost-timer') },
+    shield: { chip: document.querySelector('#shield-status'), timer: document.querySelector('#shield-timer') },
+    coinBonus: { chip: document.querySelector('#coin-bonus-status'), timer: document.querySelector('#coin-bonus-timer') }
+  };
   const bestLabel = document.querySelector('#best');
   const messageKicker = document.querySelector('#message-kicker');
   const messageTitle = document.querySelector('#message-title');
@@ -30,6 +35,7 @@
     distance: 0,
     coins: 0,
     speed: 18,
+    powerups: { boost: 0, shield: 0, coinBonus: 0 },
     scroll: 0,
     spawnTimer: 0,
     collisionCooldown: 0,
@@ -108,7 +114,7 @@
     const halfWidth = riverHalfWidth(y) * 0.76;
     const offset = (Math.random() * 1.3 - 0.65) * halfWidth;
     const typeRoll = Math.random();
-    const type = typeRoll < 0.32 ? 'rock' : typeRoll < 0.58 ? 'log' : typeRoll < 0.82 ? 'buoy' : 'coin';
+    const type = typeRoll < 0.27 ? 'rock' : typeRoll < 0.48 ? 'log' : typeRoll < 0.65 ? 'buoy' : typeRoll < 0.82 ? 'coin' : typeRoll < 0.88 ? 'speedBoost' : typeRoll < 0.94 ? 'shield' : 'coinBonus';
     const length = type === 'log' ? 38 + Math.random() * 18 : 0;
     game.obstacles.push({
       x: (center + offset) / game.width,
@@ -129,6 +135,7 @@
     game.distance = 0;
     game.coins = 0;
     game.speed = 18;
+    game.powerups = { boost: 0, shield: 0, coinBonus: 0 };
     game.scroll = 0;
     game.spawnTimer = 1.8;
     game.collisionCooldown = 0;
@@ -143,6 +150,7 @@
     titleScreen.classList.add('is-hidden');
     distanceLabel.textContent = '0';
     coinCountLabel.textContent = '0';
+    updatePowerupStatus();
     speedLabel.textContent = '18';
     raceTimeLabel.textContent = '00:00.0';
     statusLabel.textContent = 'ON THE WATER';
@@ -187,7 +195,37 @@
     impactNoticeTimer = window.setTimeout(() => impactNotice.classList.remove('is-visible'), 900);
   }
 
-  function addImpactSplash(x, y) {
+  function updatePowerupStatus() {
+    for (const [powerup, elements] of Object.entries(powerupElements)) {
+      const remaining = game.powerups[powerup];
+      elements.chip.hidden = remaining <= 0;
+      if (remaining > 0) elements.timer.textContent = `${remaining.toFixed(1)}s`;
+    }
+  }
+
+  function activatePowerup(type, x, y) {
+    const config = {
+      speedBoost: { key: 'boost', duration: 6, label: 'SPEED BOOST' },
+      shield: { key: 'shield', duration: 8, label: 'SHIELD ACTIVE' },
+      coinBonus: { key: 'coinBonus', duration: 10, label: 'COIN BONUS +5' }
+    }[type];
+    if (!config) return;
+
+    game.powerups[config.key] = config.duration;
+    if (type === 'speedBoost') game.speed = Math.min(48, game.speed + 8);
+    if (type === 'coinBonus') {
+      game.coins += 5;
+      coinCountLabel.textContent = String(game.coins);
+    }
+    updatePowerupStatus();
+    addImpactSplash(x, y, type === 'shield' ? '#b5c9ff' : type === 'coinBonus' ? '#ffd76b' : '#7bffff');
+    impactNotice.textContent = config.label;
+    impactNotice.classList.add('is-visible');
+    window.clearTimeout(impactNoticeTimer);
+    impactNoticeTimer = window.setTimeout(() => impactNotice.classList.remove('is-visible'), 1100);
+  }
+
+  function addImpactSplash(x, y, color = '') {
     for (let index = 0; index < 18; index += 1) {
       const angle = Math.random() * Math.PI * 2;
       const velocity = 35 + Math.random() * 95;
@@ -199,7 +237,7 @@
         life: 0.3 + Math.random() * 0.3,
         maxLife: 0.6,
         size: 2 + Math.random() * 2.5,
-        color: index % 3 === 0 ? '#ff8065' : '#fff0b0'
+        color: color || (index % 3 === 0 ? '#ff8065' : '#fff0b0')
       });
     }
   }
@@ -207,7 +245,12 @@
   function update(delta) {
     if (game.state !== 'running') return;
     game.elapsed += delta;
-    const targetSpeed = Math.min(18 + game.elapsed * 0.34, 34);
+    for (const powerup of Object.keys(game.powerups)) {
+      game.powerups[powerup] = Math.max(0, game.powerups[powerup] - delta);
+    }
+    updatePowerupStatus();
+    const baseTargetSpeed = Math.min(18 + game.elapsed * 0.34, 34);
+    const targetSpeed = Math.min(baseTargetSpeed * (game.powerups.boost > 0 ? 1.5 : 1), 48);
     game.speed += (targetSpeed - game.speed) * Math.min(delta * 0.8, 1);
     game.collisionCooldown = Math.max(0, game.collisionCooldown - delta);
     game.hitFlash = Math.max(0, game.hitFlash - delta * 2.4);
@@ -242,15 +285,20 @@
     for (const obstacle of game.obstacles) {
       obstacle.y += speed * delta * 43;
       const obstacleX = obstacle.x * game.width;
-      const collectRange = obstacle.type === 'coin' ? 20 : 23;
-      if ((obstacle.type === 'buoy' || obstacle.type === 'coin') && !obstacle.collected && Math.abs(obstacle.y - boatY) < collectRange && Math.abs(obstacleX - boatX) < collectRange) {
+      const isPowerup = ['speedBoost', 'shield', 'coinBonus'].includes(obstacle.type);
+      const isCollectible = obstacle.type === 'buoy' || obstacle.type === 'coin' || isPowerup;
+      const collectRange = obstacle.type === 'coin' || isPowerup ? 22 : 23;
+      if (isCollectible && !obstacle.collected && Math.abs(obstacle.y - boatY) < collectRange && Math.abs(obstacleX - boatX) < collectRange) {
         obstacle.collected = true;
-        if (obstacle.type === 'coin') {
-          game.coins += 1;
+        if (isPowerup) {
+          activatePowerup(obstacle.type, obstacleX, obstacle.y);
+        } else if (obstacle.type === 'coin') {
+          const coinsCollected = game.powerups.coinBonus > 0 ? 2 : 1;
+          game.coins += coinsCollected;
           coinCountLabel.textContent = String(game.coins);
           game.distance += 30;
           addWake(obstacleX, obstacle.y, 14, '#ffdf78');
-        } else {
+        } else if (obstacle.type === 'buoy') {
           game.distance += 45;
           addWake(obstacleX, obstacle.y, 12);
         }
@@ -266,13 +314,22 @@
         if (!obstacle.hit && Math.abs(obstacle.y - boatY) < collisionY && Math.abs(obstacleX - boatX) < collisionX) {
           obstacle.hit = true;
           if (game.collisionCooldown === 0) {
-            const speedLoss = obstacle.type === 'log' ? 10 : 7;
-            game.speed = Math.max(8, game.speed - speedLoss);
             game.collisionCooldown = 0.75;
-            game.hitFlash = 1;
-            game.playerVelocity *= -0.35;
-            addImpactSplash(boatX, boatY);
-            showImpactNotice(speedLoss);
+            if (game.powerups.shield > 0) {
+              game.hitFlash = 0.55;
+              addImpactSplash(boatX, boatY, '#b5c9ff');
+              impactNotice.textContent = 'SHIELD ABSORBED IMPACT';
+              impactNotice.classList.add('is-visible');
+              window.clearTimeout(impactNoticeTimer);
+              impactNoticeTimer = window.setTimeout(() => impactNotice.classList.remove('is-visible'), 900);
+            } else {
+              const speedLoss = obstacle.type === 'log' ? 10 : 7;
+              game.speed = Math.max(8, game.speed - speedLoss);
+              game.hitFlash = 1;
+              game.playerVelocity *= -0.35;
+              addImpactSplash(boatX, boatY);
+              showImpactNotice(speedLoss);
+            }
           }
         }
       }
@@ -427,7 +484,27 @@
     ctx.save();
     if (obstacle.hit) ctx.globalAlpha = 0.42;
     ctx.translate(x, y + bob);
-    if (obstacle.type === 'coin') {
+    if (obstacle.type === 'speedBoost' || obstacle.type === 'shield' || obstacle.type === 'coinBonus') {
+      const pulse = 1 + Math.sin(game.visualTime * 5 + obstacle.phase) * 0.08;
+      const powerupColor = obstacle.type === 'speedBoost' ? '#71f0ee' : obstacle.type === 'shield' ? '#b5c9ff' : '#ffd76b';
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = 'rgba(4, 37, 47, .3)';
+      ctx.beginPath();
+      ctx.ellipse(2, 11, 13, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = powerupColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 235, .85)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#17434b';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(obstacle.type === 'speedBoost' ? '»' : obstacle.type === 'shield' ? '◇' : '+', 0, 0);
+    } else if (obstacle.type === 'coin') {
       const spin = Math.max(0.16, Math.abs(Math.cos(game.visualTime * 5 + obstacle.phase)));
       const coinWidth = 3 + spin * 6;
       ctx.fillStyle = 'rgba(7, 44, 48, .28)';
@@ -537,6 +614,28 @@
     ctx.translate(x, y);
     ctx.rotate(game.playerLean * 0.2);
 
+    if (game.powerups.shield > 0) {
+      const shieldPulse = 0.52 + Math.sin(game.visualTime * 6) * 0.12;
+      ctx.globalAlpha = shieldPulse;
+      ctx.strokeStyle = '#bfd3ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 23 + Math.sin(game.visualTime * 4) * 2, 43 + Math.sin(game.visualTime * 4) * 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    if (game.powerups.boost > 0 || game.powerups.coinBonus > 0) {
+      const activeColor = game.powerups.boost > 0 ? '#76ffff' : '#ffd76b';
+      ctx.globalAlpha = 0.45 + Math.sin(game.visualTime * 9) * 0.15;
+      ctx.strokeStyle = activeColor;
+      ctx.lineWidth = game.powerups.boost > 0 ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 5, 19 + Math.sin(game.visualTime * 7) * 2, 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     if (game.hitFlash > 0) {
       ctx.globalAlpha = game.hitFlash * 0.8;
       ctx.strokeStyle = '#ff8065';
@@ -550,7 +649,8 @@
     ctx.globalAlpha = wakePulse;
     ctx.lineCap = 'round';
     ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(221, 255, 244, .5)';
+    ctx.strokeStyle = game.powerups.boost > 0 ? 'rgba(128, 255, 255, .8)' : 'rgba(221, 255, 244, .5)';
+    if (game.powerups.boost > 0) ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(-8, 19);
     ctx.bezierCurveTo(-13, 30, -15 + Math.sin(game.visualTime * 2) * 3, 40, -22, 53);
