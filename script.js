@@ -21,6 +21,7 @@
     pixelRatio: 1,
     state: 'ready',
     lastFrame: 0,
+    visualTime: 0,
     elapsed: 0,
     distance: 0,
     scroll: 0,
@@ -34,11 +35,11 @@
   };
 
   const colors = {
-    bank: '#38735c',
-    bankLight: '#64895b',
-    water: '#287d78',
-    waterLight: '#38948a',
-    foam: 'rgba(202, 234, 204, .22)',
+    bank: '#477c62',
+    bankLight: '#81a16a',
+    water: '#167bb0',
+    waterLight: '#56c7d5',
+    foam: 'rgba(209, 248, 245, .27)',
     boat: '#f3e5c4',
     boatShadow: '#123e41',
     coral: '#ff8065',
@@ -78,11 +79,13 @@
   }
 
   function riverHalfWidth(y) {
-    return game.width * (0.37 + Math.sin(y * 0.0027 + game.scroll * 0.00035) * 0.035);
+    const horizon = game.height * 0.16;
+    const perspective = Math.max(0, Math.min(1, (y - horizon) / (game.height - horizon)));
+    return game.width * (0.18 + perspective * 0.22 + Math.sin(y * 0.0027 + game.scroll * 0.00035) * 0.018);
   }
 
   function makeObstacle() {
-    const y = -34;
+    const y = game.height * 0.2 - 22;
     const center = riverCenter(y);
     const halfWidth = riverHalfWidth(y) * 0.82;
     const offset = (Math.random() * 1.5 - 0.75) * halfWidth;
@@ -191,13 +194,64 @@
 
   function drawRiver() {
     const { width, height } = game;
-    ctx.fillStyle = colors.bank;
+    const horizon = height * 0.16;
+
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon * 1.7);
+    sky.addColorStop(0, '#72c7e2');
+    sky.addColorStop(0.65, '#b3e4e5');
+    sky.addColorStop(1, '#e2edce');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
+
+    const sunX = width * 0.78;
+    const sunY = horizon * 0.48;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, height * 0.19);
+    sunGlow.addColorStop(0, 'rgba(255, 244, 193, .68)');
+    sunGlow.addColorStop(1, 'rgba(255, 244, 193, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(sunX - height * 0.2, sunY - height * 0.2, height * 0.4, height * 0.4);
+
+    ctx.fillStyle = 'rgba(255, 248, 220, .82)';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, Math.max(8, height * 0.022), 0, Math.PI * 2);
+    ctx.fill();
+
+    const cloudDrift = (game.visualTime * 5) % (width + 180);
+    for (let index = 0; index < 3; index += 1) {
+      const x = (index * width * 0.46 + cloudDrift) % (width + 150) - 75;
+      const y = horizon * (0.2 + index * 0.2);
+      ctx.fillStyle = 'rgba(248, 253, 239, .32)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 30, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - 9, y - 3, 12, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 5, y - 4, 16, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#738f76';
+    ctx.beginPath();
+    ctx.moveTo(0, horizon + 7);
+    for (let x = 0; x <= width; x += 16) {
+      const ridge = horizon + 5 + Math.sin(x * 0.017) * 5 + Math.sin(x * 0.041) * 2;
+      ctx.lineTo(x, ridge);
+    }
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.closePath();
+    ctx.fill();
+
+    const bankGradient = ctx.createLinearGradient(0, horizon, 0, height);
+    bankGradient.addColorStop(0, '#6b956f');
+    bankGradient.addColorStop(0.36, colors.bank);
+    bankGradient.addColorStop(1, '#315c4d');
+    ctx.fillStyle = bankGradient;
+    ctx.fillRect(0, horizon, width, height - horizon);
+
     ctx.fillStyle = colors.bankLight;
-    for (let index = 0; index < 34; index += 1) {
+    for (let index = 0; index < 48; index += 1) {
       const x = (index * 97 + 21) % width;
-      const y = (index * 131 + game.scroll * 0.22) % height;
-      ctx.globalAlpha = 0.11 + (index % 3) * 0.04;
+      const y = horizon + (index * 131 + game.scroll * 0.22) % (height - horizon);
+      ctx.globalAlpha = 0.12 + (index % 3) * 0.04;
       ctx.beginPath();
       ctx.ellipse(x, y, 2 + index % 4, 1.5, index, 0, Math.PI * 2);
       ctx.fill();
@@ -205,12 +259,12 @@
     ctx.globalAlpha = 1;
 
     ctx.beginPath();
-    for (let y = -20; y <= height + 20; y += 12) {
+    for (let y = horizon; y <= height + 20; y += 12) {
       const x = riverCenter(y) - riverHalfWidth(y);
-      if (y === -20) ctx.moveTo(x, y);
+      if (y === horizon) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    for (let y = height + 20; y >= -20; y -= 12) {
+    for (let y = height + 20; y >= horizon; y -= 12) {
       ctx.lineTo(riverCenter(y) + riverHalfWidth(y), y);
     }
     ctx.closePath();
@@ -219,37 +273,51 @@
 
     ctx.save();
     ctx.clip();
-    const waterGradient = ctx.createLinearGradient(0, 0, width, height);
-    waterGradient.addColorStop(0, 'rgba(81, 178, 154, .2)');
-    waterGradient.addColorStop(0.5, 'rgba(12, 73, 79, .05)');
-    waterGradient.addColorStop(1, 'rgba(18, 91, 82, .22)');
+    const waterGradient = ctx.createLinearGradient(0, horizon, width * 0.2, height);
+    waterGradient.addColorStop(0, '#51b8c5');
+    waterGradient.addColorStop(0.34, colors.water);
+    waterGradient.addColorStop(1, '#084d80');
     ctx.fillStyle = waterGradient;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, horizon, width, height - horizon);
+
+    const shimmer = ctx.createLinearGradient(0, horizon, 0, height * 0.72);
+    shimmer.addColorStop(0, 'rgba(239, 253, 215, .24)');
+    shimmer.addColorStop(0.3, 'rgba(130, 232, 224, .06)');
+    shimmer.addColorStop(1, 'rgba(130, 232, 224, 0)');
+    ctx.fillStyle = shimmer;
+    ctx.fillRect(0, horizon, width, height * 0.72 - horizon);
 
     ctx.strokeStyle = colors.foam;
-    ctx.lineWidth = 1;
-    for (let row = 0; row < 18; row += 1) {
-      const y = (row * 61 + game.scroll * 0.75) % height;
+    for (let row = 0; row < 34; row += 1) {
+      const y = horizon + (row * 43 + game.scroll * 0.75 + game.visualTime * (10 + row % 4)) % (height - horizon);
       const center = riverCenter(y);
       const half = riverHalfWidth(y) * 0.84;
-      const drift = Math.sin(row * 8.2 + game.scroll * 0.001) * 14;
+      const drift = Math.sin(row * 8.2 + game.scroll * 0.001 + game.visualTime) * 14;
+      ctx.globalAlpha = 0.25 + (row % 4) * 0.12;
+      ctx.lineWidth = 0.7 + (row % 3) * 0.35;
       ctx.beginPath();
-      ctx.moveTo(center - half + drift, y);
-      ctx.quadraticCurveTo(center + drift, y + 7, center + half + drift * 0.3, y - 1);
+      ctx.moveTo(center - half * 0.75 + drift, y);
+      ctx.quadraticCurveTo(center + drift, y + 8, center + half * 0.75 + drift * 0.3, y - 1);
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.restore();
 
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(207, 222, 158, .7)';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(217, 249, 213, .72)';
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      for (let y = -20; y <= height + 20; y += 12) {
+      for (let y = horizon; y <= height + 20; y += 12) {
         const x = riverCenter(y) + side * riverHalfWidth(y);
-        if (y === -20) ctx.moveTo(x, y);
+        if (y === horizon) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(244, 255, 226, .8)';
+      ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(217, 249, 213, .72)';
     }
   }
 
@@ -357,6 +425,7 @@
   function frame(timestamp) {
     const delta = Math.min((timestamp - (game.lastFrame || timestamp)) / 1000, 0.04);
     game.lastFrame = timestamp;
+    game.visualTime += delta;
     update(delta);
     render();
     requestAnimationFrame(frame);
