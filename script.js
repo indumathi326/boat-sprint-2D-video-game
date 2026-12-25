@@ -194,6 +194,11 @@
     4: { distance: 2280, baseSpeed: 39, acceleration: 0.76, maxSpeed: 58, boostMaxSpeed: 76, obstacleMultiplier: 1.32, course: levelFourCourse },
     5: { distance: 2500, baseSpeed: 46, acceleration: 0.82, maxSpeed: 64, boostMaxSpeed: 84, obstacleMultiplier: 1.5, course: levelFiveCourse }
   };
+  const opponentProfiles = [
+    { name: 'RIPTIDE', code: 'R1', color: '#f08c59', pace: 1.08, startGap: 42, lane: -0.42 },
+    { name: 'REEF', code: 'R2', color: '#f4d064', pace: 0.94, startGap: -34, lane: 0.42 },
+    { name: 'COMET', code: 'R3', color: '#ac9be8', pace: 1.03, startGap: 12, lane: 0.04 }
+  ];
 
   const game = {
     width: 0,
@@ -217,6 +222,7 @@
     playerX: 0.5,
     playerVelocity: 0,
     playerLean: 0,
+    opponents: [],
     obstacles: [],
     particles: [],
     keys: { left: false, right: false },
@@ -334,6 +340,13 @@
     game.playerX = 0.5;
     game.playerVelocity = 0;
     game.playerLean = 0;
+    game.opponents = opponentProfiles.map((profile, index) => ({
+      ...profile,
+      progress: profile.startGap,
+      targetLane: profile.lane,
+      laneTimer: 1.5 + index * 0.8,
+      phase: index * 2.1
+    }));
     game.obstacles = [];
     game.particles = [];
     window.clearTimeout(impactNoticeTimer);
@@ -483,6 +496,17 @@
     game.courseProgress = Math.min(level.distance, game.courseProgress + traveled);
     game.distance += traveled;
     game.scroll += speed * delta * 48;
+
+    for (const opponent of game.opponents) {
+      const opponentSpeed = Math.min(level.baseSpeed + game.elapsed * level.acceleration * 0.86, level.maxSpeed) * opponent.pace;
+      opponent.progress += opponentSpeed * delta * 1.8;
+      opponent.laneTimer -= delta;
+      if (opponent.laneTimer <= 0) {
+        opponent.targetLane = (Math.random() * 1.2 - 0.6);
+        opponent.laneTimer = 2.4 + Math.random() * 2.4;
+      }
+      opponent.lane += (opponent.targetLane - opponent.lane) * Math.min(delta * 0.65, 1);
+    }
 
     const steering = Number(game.keys.right) - Number(game.keys.left);
     const maxSteeringSpeed = 0.72;
@@ -1109,6 +1133,72 @@
     ctx.restore();
   }
 
+  function drawOpponentBoat(opponent) {
+    const boatY = game.height * 0.77 - (opponent.progress - game.courseProgress) * 1.25;
+    if (boatY < game.height * 0.13 || boatY > game.height + 45) return;
+
+    const boatX = riverCenter(boatY) + riverHalfWidth(boatY) * opponent.lane;
+    const scale = Math.max(0.58, Math.min(0.98, 0.52 + boatY / game.height * 0.56));
+    ctx.save();
+    ctx.translate(boatX, boatY + Math.sin(game.visualTime * 3 + opponent.phase) * 1.2);
+    ctx.scale(scale, scale);
+
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = opponent.color;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-5, 19);
+    ctx.quadraticCurveTo(-9, 31, -13, 43);
+    ctx.moveTo(5, 19);
+    ctx.quadraticCurveTo(9, 31, 13, 43);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(3, 34, 48, .42)';
+    ctx.beginPath();
+    ctx.ellipse(2, 8, 12, 25, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f3efe0';
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.quadraticCurveTo(12, -9, 11, 9);
+    ctx.lineTo(6, 23);
+    ctx.quadraticCurveTo(0, 28, -6, 23);
+    ctx.lineTo(-11, 9);
+    ctx.quadraticCurveTo(-12, -9, 0, -28);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = opponent.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.quadraticCurveTo(8, -8, 8, 8);
+    ctx.lineTo(4, 18);
+    ctx.quadraticCurveTo(0, 21, -4, 18);
+    ctx.lineTo(-8, 8);
+    ctx.quadraticCurveTo(-8, -8, 0, -22);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#173c50';
+    ctx.beginPath();
+    ctx.roundRect(-5, -12, 10, 9, 3);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(232, 253, 247, .8)';
+    ctx.fillRect(-3, -10, 6, 2);
+
+    ctx.fillStyle = 'rgba(6, 36, 48, .82)';
+    ctx.fillRect(-11, -42, 22, 11);
+    ctx.fillStyle = '#f7f4e7';
+    ctx.font = '6px "DM Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(opponent.code, 0, -36.5);
+    ctx.restore();
+  }
+
   function drawParticles() {
     for (const particle of game.particles) {
       ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife) * 0.55;
@@ -1126,6 +1216,7 @@
     drawFinishLine();
     for (const obstacle of game.obstacles) drawObstacle(obstacle);
     drawParticles();
+    for (const opponent of game.opponents) drawOpponentBoat(opponent);
     drawBoat();
   }
 
