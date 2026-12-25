@@ -72,7 +72,12 @@ h1 em, .game-message h2 em { color: var(--mint); font-family: 'Fraunces', serif;
 .time-readout strong { font-family: 'DM Mono', monospace; font-size: 15px; font-variant-numeric: tabular-nums; }
 .coin-readout strong { color: #ffd76b; font-variant-numeric: tabular-nums; }
 .coin-readout strong::before { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border: 1px solid #fff0a4; border-radius: 50%; background: linear-gradient(135deg, #ffe995, #d9931d); content: ''; vertical-align: 2px; }
-.powerup-status { position: absolute; z-index: 3; top: 75px; right: 18px; left: 18px; display: flex; justify-content: center; gap: 7px; pointer-events: none; }
+.course-progress { position: absolute; z-index: 2; top: 67px; right: 20px; left: 20px; display: flex; flex-direction: column; gap: 4px; color: #f1f5e8; font-family: 'DM Mono', monospace; font-size: 7px; letter-spacing: 1px; }
+.course-progress-label { display: flex; grid-column: 1 / -1; justify-content: space-between; }
+.course-progress-label b { color: #d4f283; font-weight: 500; }
+.course-progress-track { width: 100%; height: 3px; overflow: hidden; background: rgba(235, 247, 229, .32); }
+.course-progress-track span { display: block; width: 0; height: 100%; background: #d4f283; box-shadow: 0 0 9px rgba(212, 242, 131, .75); transition: width .15s linear; }
+.powerup-status { position: absolute; z-index: 3; top: 93px; right: 18px; left: 18px; display: flex; justify-content: center; gap: 7px; pointer-events: none; }
 .powerup-chip { display: inline-flex; min-height: 28px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid rgba(220, 238, 232, .4); background: rgba(5, 39, 49, .82); color: #edf5e8; font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: .7px; box-shadow: 0 3px 12px rgba(3, 34, 43, .16); }
 .powerup-chip[hidden] { display: none; }
 .powerup-icon { font-size: 12px; line-height: 1; }
@@ -80,7 +85,7 @@ h1 em, .game-message h2 em { color: var(--mint); font-family: 'Fraunces', serif;
 .shield-chip { border-color: rgba(173, 200, 255, .76); color: #cbd8ff; }
 .coin-bonus-chip { border-color: rgba(255, 215, 107, .75); color: #ffe291; }
 .powerup-timer { font-variant-numeric: tabular-nums; }
-.impact-notice { position: absolute; z-index: 4; top: 108px; left: 50%; padding: 9px 13px; border: 1px solid rgba(255, 128, 101, .75); background: rgba(65, 32, 31, .88); color: #ffe4d4; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px; white-space: nowrap; opacity: 0; transform: translate(-50%, -7px); pointer-events: none; transition: opacity .16s ease, transform .16s ease; }
+.impact-notice { position: absolute; z-index: 4; top: 126px; left: 50%; padding: 9px 13px; border: 1px solid rgba(255, 128, 101, .75); background: rgba(65, 32, 31, .88); color: #ffe4d4; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px; white-space: nowrap; opacity: 0; transform: translate(-50%, -7px); pointer-events: none; transition: opacity .16s ease, transform .16s ease; }
 .impact-notice.is-visible { opacity: 1; transform: translate(-50%, 0); }
 
 .game-message { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px 54px; text-align: center; background: linear-gradient(90deg, rgba(4, 34, 37, .68), rgba(5, 35, 39, .27) 70%); transition: opacity .28s ease, visibility .28s ease; }
@@ -155,9 +160,11 @@ h1 em, .game-message h2 em { color: var(--mint); font-family: 'Fraunces', serif;
   .hud-item strong { font-size: 17px; }
   .time-readout strong { font-size: 12px; }
   .coin-readout strong { font-size: 15px; }
-  .powerup-status { top: 69px; right: 8px; left: 8px; flex-wrap: wrap; gap: 4px; }
+  .course-progress { top: 64px; right: 12px; left: 12px; }
+  .powerup-status { top: 88px; right: 8px; left: 8px; flex-wrap: wrap; gap: 4px; }
   .powerup-chip { min-height: 24px; gap: 4px; padding: 0 6px; font-size: 7px; letter-spacing: .3px; }
   .powerup-icon { font-size: 10px; }
+  .impact-notice { top: 119px; }
   .game-message { padding-bottom: 95px; }
   .mobile-controls { position: absolute; z-index: 3; right: 14px; bottom: 14px; left: 14px; display: flex; justify-content: space-between; pointer-events: none; }
   .steer-button { width: 54px; height: 46px; border: 1px solid rgba(236, 248, 230, .55); background: rgba(8, 43, 45, .57); color: white; font-size: 22px; touch-action: none; pointer-events: auto; }

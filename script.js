@@ -11,6 +11,8 @@
   const speedLabel = document.querySelector('#speed');
   const raceTimeLabel = document.querySelector('#race-time');
   const coinCountLabel = document.querySelector('#coin-count');
+  const levelProgressLabel = document.querySelector('#level-progress');
+  const levelProgressFill = document.querySelector('#level-progress-fill');
   const powerupElements = {
     boost: { chip: document.querySelector('#boost-status'), timer: document.querySelector('#boost-timer') },
     shield: { chip: document.querySelector('#shield-status'), timer: document.querySelector('#shield-timer') },
@@ -24,6 +26,20 @@
   const steerRightButton = document.querySelector('#steer-right');
   let impactNoticeTimer;
 
+  const levelOneDistance = 1200;
+  const levelOneCourse = [
+    { at: 80, type: 'coin', lane: 0 },
+    { at: 180, type: 'rock', lane: -0.58 },
+    { at: 290, type: 'coin', lane: 0 },
+    { at: 390, type: 'log', lane: 0.58 },
+    { at: 510, type: 'speedBoost', lane: -0.16 },
+    { at: 620, type: 'buoy', lane: 0 },
+    { at: 730, type: 'rock', lane: 0.58 },
+    { at: 835, type: 'coinBonus', lane: -0.25 },
+    { at: 945, type: 'shield', lane: 0.18 },
+    { at: 1055, type: 'coin', lane: 0 }
+  ];
+
   const game = {
     width: 0,
     height: 0,
@@ -33,6 +49,8 @@
     visualTime: 0,
     elapsed: 0,
     distance: 0,
+    courseProgress: 0,
+    courseIndex: 0,
     coins: 0,
     speed: 18,
     powerups: { boost: 0, shield: 0, coinBonus: 0 },
@@ -108,16 +126,14 @@
     return game.width * (0.18 + perspective * 0.22 + Math.sin(y * 0.0027 + game.scroll * 0.00035) * 0.018);
   }
 
-  function makeObstacle() {
+  function makeLevelObstacle(entry) {
     const y = game.height * 0.2 - 22;
-    const center = riverCenter(y);
-    const halfWidth = riverHalfWidth(y) * 0.76;
-    const offset = (Math.random() * 1.3 - 0.65) * halfWidth;
-    const typeRoll = Math.random();
-    const type = typeRoll < 0.27 ? 'rock' : typeRoll < 0.48 ? 'log' : typeRoll < 0.65 ? 'buoy' : typeRoll < 0.82 ? 'coin' : typeRoll < 0.88 ? 'speedBoost' : typeRoll < 0.94 ? 'shield' : 'coinBonus';
+    const center = game.width * 0.5;
+    const halfWidth = game.width * 0.22;
+    const type = entry.type;
     const length = type === 'log' ? 38 + Math.random() * 18 : 0;
     game.obstacles.push({
-      x: (center + offset) / game.width,
+      x: (center + halfWidth * entry.lane) / game.width,
       y,
       radius: type === 'rock' ? 12 + Math.random() * 7 : type === 'coin' ? 9 : 10,
       length,
@@ -133,6 +149,8 @@
     game.state = 'running';
     game.elapsed = 0;
     game.distance = 0;
+    game.courseProgress = 0;
+    game.courseIndex = 0;
     game.coins = 0;
     game.speed = 18;
     game.powerups = { boost: 0, shield: 0, coinBonus: 0 };
@@ -149,6 +167,8 @@
     impactNotice.classList.remove('is-visible');
     titleScreen.classList.add('is-hidden');
     distanceLabel.textContent = '0';
+    levelProgressLabel.textContent = '0';
+    levelProgressFill.style.width = '0%';
     coinCountLabel.textContent = '0';
     updatePowerupStatus();
     speedLabel.textContent = '18';
@@ -169,6 +189,25 @@
     messageKicker.textContent = 'RUN COMPLETE · ' + score + ' METRES';
     messageTitle.innerHTML = 'That was a<br><em>close shave.</em>';
     messageCopy.textContent = 'A fresh stretch of river is waiting. Your best run is ' + game.best + ' metres.';
+    startButton.innerHTML = 'Race again <span aria-hidden="true">→</span>';
+    message.classList.remove('is-hidden');
+  }
+
+  function completeLevel() {
+    if (game.state !== 'running') return;
+    game.state = 'complete';
+    const score = Math.floor(game.distance);
+    if (score > game.best) {
+      game.best = score;
+      bestLabel.textContent = String(game.best);
+      saveBest();
+    }
+    levelProgressLabel.textContent = '100';
+    levelProgressFill.style.width = '100%';
+    statusLabel.textContent = 'LEVEL 1 COMPLETE';
+    messageKicker.textContent = 'COURSE FINISHED · ' + game.coins + ' COINS';
+    messageTitle.innerHTML = 'Level one<br><em>complete!</em>';
+    messageCopy.textContent = 'Finished the 1,200m course in ' + formatRaceTime(game.elapsed) + ' with ' + game.coins + ' coins. Ready for another run?';
     startButton.innerHTML = 'Race again <span aria-hidden="true">→</span>';
     message.classList.remove('is-hidden');
   }
@@ -255,7 +294,9 @@
     game.collisionCooldown = Math.max(0, game.collisionCooldown - delta);
     game.hitFlash = Math.max(0, game.hitFlash - delta * 2.4);
     const speed = game.speed;
-    game.distance += speed * delta * 1.8;
+    const traveled = speed * delta * 1.8;
+    game.courseProgress = Math.min(levelOneDistance, game.courseProgress + traveled);
+    game.distance += traveled;
     game.scroll += speed * delta * 48;
 
     const steering = Number(game.keys.right) - Number(game.keys.left);
@@ -275,10 +316,9 @@
     if (game.playerX !== nextPlayerX) game.playerVelocity = 0;
     game.playerLean += (game.playerVelocity / maxSteeringSpeed - game.playerLean) * Math.min(delta * 7, 1);
 
-    game.spawnTimer -= delta;
-    if (game.spawnTimer <= 0) {
-      makeObstacle();
-      game.spawnTimer = Math.max(0.52, 0.95 - game.elapsed * 0.008) + Math.random() * 0.36;
+    while (game.courseIndex < levelOneCourse.length && game.courseProgress >= levelOneCourse[game.courseIndex].at) {
+      makeLevelObstacle(levelOneCourse[game.courseIndex]);
+      game.courseIndex += 1;
     }
 
     const boatX = game.playerX * game.width;
@@ -346,6 +386,10 @@
     distanceLabel.textContent = String(Math.floor(game.distance));
     speedLabel.textContent = String(Math.round(game.speed));
     raceTimeLabel.textContent = formatRaceTime(game.elapsed);
+    const progressPercent = Math.floor((game.courseProgress / levelOneDistance) * 100);
+    levelProgressLabel.textContent = String(progressPercent);
+    levelProgressFill.style.width = `${progressPercent}%`;
+    if (game.courseProgress >= levelOneDistance) completeLevel();
   }
 
   function drawRiver() {
@@ -474,6 +518,44 @@
       ctx.stroke();
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(217, 249, 213, .72)';
+    }
+  }
+
+  function drawFinishLine() {
+    const horizon = game.height * 0.16;
+    const boatY = game.height * 0.77;
+    const progress = Math.min(game.courseProgress / levelOneDistance, 1);
+    const y = horizon + progress * (boatY - horizon);
+    const center = riverCenter(y);
+    const halfWidth = riverHalfWidth(y);
+    const left = center - halfWidth + 1;
+    const right = center + halfWidth - 1;
+    const tileWidth = Math.max(5, Math.min(12, halfWidth / 12));
+    const stripeHeight = Math.max(3, Math.min(7, y * 0.018));
+    const tiles = Math.ceil((right - left) / tileWidth);
+
+    for (let row = 0; row < 2; row += 1) {
+      for (let tile = 0; tile < tiles; tile += 1) {
+        ctx.fillStyle = (tile + row) % 2 === 0 ? '#f5f1dc' : '#173b48';
+        ctx.fillRect(left + tile * tileWidth, y - stripeHeight + row * stripeHeight, tileWidth + 0.4, stripeHeight + 0.4);
+      }
+    }
+
+    ctx.strokeStyle = 'rgba(255, 248, 218, .72)';
+    ctx.lineWidth = 1;
+    for (const side of [-1, 1]) {
+      const flagX = center + side * halfWidth;
+      ctx.beginPath();
+      ctx.moveTo(flagX, y - 2);
+      ctx.lineTo(flagX, y - 17);
+      ctx.stroke();
+      ctx.fillStyle = '#f4d96d';
+      ctx.beginPath();
+      ctx.moveTo(flagX, y - 17);
+      ctx.lineTo(flagX + side * 8, y - 13);
+      ctx.lineTo(flagX, y - 9);
+      ctx.closePath();
+      ctx.fill();
     }
   }
 
@@ -780,6 +862,7 @@
   function render() {
     ctx.clearRect(0, 0, game.width, game.height);
     drawRiver();
+    drawFinishLine();
     for (const obstacle of game.obstacles) drawObstacle(obstacle);
     drawParticles();
     drawBoat();
