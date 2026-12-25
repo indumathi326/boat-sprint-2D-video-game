@@ -62,9 +62,45 @@
     { at: 1405, type: 'log', lane: -0.5 },
     { at: 1460, type: 'coin', lane: 0 }
   ];
+  const levelThreeCourse = [
+    { at: 65, type: 'coin', lane: 0 },
+    { at: 125, type: 'rock', lane: -0.5 },
+    { at: 185, type: 'coin', lane: -0.12 },
+    { at: 245, type: 'log', lane: 0.48 },
+    { at: 305, type: 'rock', lane: 0.52 },
+    { at: 365, type: 'coin', lane: 0.1 },
+    { at: 425, type: 'coin', lane: 0 },
+    { at: 485, type: 'speedBoost', lane: -0.18 },
+    { at: 545, type: 'log', lane: -0.48 },
+    { at: 605, type: 'rock', lane: 0.48 },
+    { at: 665, type: 'coin', lane: 0 },
+    { at: 725, type: 'coin', lane: 0.14 },
+    { at: 785, type: 'shield', lane: 0.2 },
+    { at: 845, type: 'rock', lane: -0.5 },
+    { at: 905, type: 'log', lane: 0.48 },
+    { at: 965, type: 'coinBonus', lane: -0.2 },
+    { at: 1025, type: 'rock', lane: 0 },
+    { at: 1085, type: 'coin', lane: -0.12 },
+    { at: 1145, type: 'log', lane: -0.48 },
+    { at: 1205, type: 'rock', lane: 0.5 },
+    { at: 1265, type: 'speedBoost', lane: 0.18 },
+    { at: 1325, type: 'coin', lane: 0 },
+    { at: 1385, type: 'log', lane: 0.48 },
+    { at: 1445, type: 'rock', lane: -0.5 },
+    { at: 1505, type: 'coin', lane: 0 },
+    { at: 1565, type: 'shield', lane: -0.18 },
+    { at: 1625, type: 'log', lane: -0.48 },
+    { at: 1685, type: 'rock', lane: 0.5 },
+    { at: 1745, type: 'coin', lane: 0 },
+    { at: 1805, type: 'buoy', lane: 0.12 },
+    { at: 1865, type: 'rock', lane: -0.5 },
+    { at: 1925, type: 'coinBonus', lane: 0.18 },
+    { at: 1985, type: 'coin', lane: 0 }
+  ];
   const levelConfigs = {
     1: { distance: 1200, baseSpeed: 18, acceleration: 0.34, maxSpeed: 34, boostMaxSpeed: 48, course: levelOneCourse },
-    2: { distance: 1500, baseSpeed: 25, acceleration: 0.52, maxSpeed: 42, boostMaxSpeed: 58, course: levelTwoCourse }
+    2: { distance: 1500, baseSpeed: 25, acceleration: 0.52, maxSpeed: 42, boostMaxSpeed: 58, course: levelTwoCourse },
+    3: { distance: 2050, baseSpeed: 32, acceleration: 0.68, maxSpeed: 50, boostMaxSpeed: 68, course: levelThreeCourse }
   };
 
   const game = {
@@ -145,23 +181,29 @@
   }
 
   function riverCenter(y, time = game.scroll) {
+    if (game.level === 3) {
+      return game.width * (0.5 + Math.sin(y * 0.0031 + time * 0.00056) * 0.18 + Math.sin(y * 0.0068 + time * 0.00031) * 0.065);
+    }
     return game.width * (0.5 + Math.sin(y * 0.0033 + time * 0.0006) * 0.09 + Math.sin(y * 0.006 + time * 0.00032) * 0.035);
   }
 
   function riverHalfWidth(y) {
     const horizon = game.height * 0.16;
     const perspective = Math.max(0, Math.min(1, (y - horizon) / (game.height - horizon)));
+    if (game.level === 3) return game.width * (0.14 + perspective * 0.19 + Math.sin(y * 0.0034 + game.scroll * 0.0004) * 0.012);
     return game.width * (0.18 + perspective * 0.22 + Math.sin(y * 0.0027 + game.scroll * 0.00035) * 0.018);
   }
 
   function makeLevelObstacle(entry) {
     const y = game.height * 0.2 - 22;
-    const center = game.width * 0.5;
-    const halfWidth = game.width * 0.22;
+    const center = game.level === 3 ? riverCenter(y) : game.width * 0.5;
+    const halfWidth = game.level === 3 ? riverHalfWidth(y) * 0.78 : game.width * 0.22;
     const type = entry.type;
     const length = type === 'log' ? 38 + Math.random() * 18 : 0;
     game.obstacles.push({
       x: (center + halfWidth * entry.lane) / game.width,
+      lane: entry.lane,
+      drift: game.level === 3 && ['rock', 'log'].includes(type) ? 0.018 + Math.random() * 0.012 : 0,
       y,
       radius: type === 'rock' ? 12 + Math.random() * 7 : type === 'coin' ? 9 : 10,
       length,
@@ -240,8 +282,9 @@
     statusLabel.textContent = 'LEVEL ' + game.level + ' COMPLETE';
     messageKicker.textContent = 'COURSE FINISHED · ' + game.coins + ' COINS';
     messageTitle.innerHTML = 'Level ' + game.level + '<br><em>complete!</em>';
-    messageCopy.textContent = 'Finished the ' + level.distance.toLocaleString() + 'm course in ' + formatRaceTime(game.elapsed) + ' with ' + game.coins + ' coins. ' + (game.level === 1 ? 'Ready for Level 2?' : 'Race again?');
-    startButton.innerHTML = game.level === 1 ? 'Start Level 2 <span aria-hidden="true">→</span>' : 'Race Level 2 again <span aria-hidden="true">→</span>';
+    const coinSummary = game.coins + (game.coins === 1 ? ' coin' : ' coins');
+    messageCopy.textContent = 'Finished the ' + level.distance.toLocaleString() + 'm course in ' + formatRaceTime(game.elapsed) + ' with ' + coinSummary + '. ' + (game.level < 3 ? 'Ready for Level ' + (game.level + 1) + '?' : 'Race again?');
+    startButton.innerHTML = game.level < 3 ? 'Start Level ' + (game.level + 1) + ' <span aria-hidden="true">→</span>' : 'Race Level 3 again <span aria-hidden="true">→</span>';
     message.classList.remove('is-hidden');
   }
 
@@ -284,7 +327,7 @@
     if (!config) return;
 
     game.powerups[config.key] = config.duration;
-    if (type === 'speedBoost') game.speed = Math.min(48, game.speed + 8);
+    if (type === 'speedBoost') game.speed = Math.min(levelConfigs[game.level].boostMaxSpeed, game.speed + 8);
     if (type === 'coinBonus') {
       game.coins += 5;
       coinCountLabel.textContent = String(game.coins);
@@ -358,6 +401,10 @@
     const boatX = game.playerX * game.width;
     for (const obstacle of game.obstacles) {
       obstacle.y += speed * delta * 43;
+      if (game.level === 3 && obstacle.lane !== undefined) {
+        const laneDrift = Math.sin(game.elapsed * 2.4 + obstacle.phase) * obstacle.drift;
+        obstacle.x = (riverCenter(obstacle.y) + riverHalfWidth(obstacle.y) * (obstacle.lane + laneDrift)) / game.width;
+      }
       const obstacleX = obstacle.x * game.width;
       const isPowerup = ['speedBoost', 'shield', 'coinBonus'].includes(obstacle.type);
       const isCollectible = obstacle.type === 'buoy' || obstacle.type === 'coin' || isPowerup;
@@ -430,11 +477,12 @@
     const { width, height } = game;
     const horizon = height * 0.16;
     const canyon = game.level === 2;
+    const openOcean = game.level === 3;
 
     const sky = ctx.createLinearGradient(0, 0, 0, horizon * 1.7);
-    sky.addColorStop(0, canyon ? '#568caf' : '#72c7e2');
-    sky.addColorStop(0.65, canyon ? '#a5cbd2' : '#b3e4e5');
-    sky.addColorStop(1, canyon ? '#d9d6bc' : '#e2edce');
+    sky.addColorStop(0, openOcean ? '#73b6d4' : canyon ? '#568caf' : '#72c7e2');
+    sky.addColorStop(0.65, openOcean ? '#c3d9d4' : canyon ? '#a5cbd2' : '#b3e4e5');
+    sky.addColorStop(1, openOcean ? '#efc19b' : canyon ? '#d9d6bc' : '#e2edce');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
@@ -463,11 +511,13 @@
       ctx.fill();
     }
 
-    ctx.fillStyle = canyon ? '#5c7477' : '#738f76';
+    ctx.fillStyle = openOcean ? '#4b7179' : canyon ? '#5c7477' : '#738f76';
     ctx.beginPath();
     ctx.moveTo(0, horizon + 7);
     for (let x = 0; x <= width; x += 16) {
-      const ridge = canyon
+      const ridge = openOcean
+        ? horizon + 3 + Math.sin(x * 0.009) * 3 + Math.sin(x * 0.025) * 2
+        : canyon
         ? horizon - 4 - Math.abs(Math.sin(x * 0.012)) * 23 - Math.abs(Math.sin(x * 0.027)) * 9
         : horizon + 5 + Math.sin(x * 0.017) * 5 + Math.sin(x * 0.041) * 2;
       ctx.lineTo(x, ridge);
@@ -477,14 +527,31 @@
     ctx.closePath();
     ctx.fill();
 
+    if (openOcean) {
+      for (let island = 0; island < 5; island += 1) {
+        const islandX = width * (0.08 + island * 0.21);
+        const islandY = horizon * (0.82 + (island % 2) * 0.18);
+        ctx.fillStyle = island % 2 ? '#66827e' : '#587a79';
+        ctx.beginPath();
+        ctx.moveTo(islandX - 38, islandY + 5);
+        ctx.lineTo(islandX - 25, islandY - 3 - (island % 3) * 2);
+        ctx.lineTo(islandX - 8, islandY - 8 - (island % 2) * 5);
+        ctx.lineTo(islandX + 8, islandY - 4);
+        ctx.lineTo(islandX + 26, islandY - 9 - (island % 3) * 2);
+        ctx.lineTo(islandX + 42, islandY + 5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
     const bankGradient = ctx.createLinearGradient(0, horizon, 0, height);
-    bankGradient.addColorStop(0, canyon ? '#708780' : '#6b956f');
-    bankGradient.addColorStop(0.36, canyon ? '#506d6d' : colors.bank);
-    bankGradient.addColorStop(1, canyon ? '#304d58' : '#315c4d');
+    bankGradient.addColorStop(0, openOcean ? '#668c86' : canyon ? '#708780' : '#6b956f');
+    bankGradient.addColorStop(0.36, openOcean ? '#39717a' : canyon ? '#506d6d' : colors.bank);
+    bankGradient.addColorStop(1, openOcean ? '#174f68' : canyon ? '#304d58' : '#315c4d');
     ctx.fillStyle = bankGradient;
     ctx.fillRect(0, horizon, width, height - horizon);
 
-    ctx.fillStyle = canyon ? '#93a095' : colors.bankLight;
+    ctx.fillStyle = openOcean ? '#82a79f' : canyon ? '#93a095' : colors.bankLight;
     for (let index = 0; index < 48; index += 1) {
       const x = (index * 97 + 21) % width;
       const y = horizon + (index * 131 + game.scroll * 0.22) % (height - horizon);
@@ -505,15 +572,15 @@
       ctx.lineTo(riverCenter(y) + riverHalfWidth(y), y);
     }
     ctx.closePath();
-    ctx.fillStyle = canyon ? '#087c9b' : colors.water;
+    ctx.fillStyle = openOcean ? '#159caf' : canyon ? '#087c9b' : colors.water;
     ctx.fill();
 
     ctx.save();
     ctx.clip();
     const waterGradient = ctx.createLinearGradient(0, horizon, width * 0.2, height);
-    waterGradient.addColorStop(0, canyon ? '#77bdc1' : '#51b8c5');
-    waterGradient.addColorStop(0.34, canyon ? '#087c9b' : colors.water);
-    waterGradient.addColorStop(1, canyon ? '#073c60' : '#084d80');
+    waterGradient.addColorStop(0, openOcean ? '#a7d5c8' : canyon ? '#77bdc1' : '#51b8c5');
+    waterGradient.addColorStop(0.34, openOcean ? '#159caf' : canyon ? '#087c9b' : colors.water);
+    waterGradient.addColorStop(1, openOcean ? '#064f78' : canyon ? '#073c60' : '#084d80');
     ctx.fillStyle = waterGradient;
     ctx.fillRect(0, horizon, width, height - horizon);
 
@@ -524,7 +591,7 @@
     ctx.fillStyle = shimmer;
     ctx.fillRect(0, horizon, width, height * 0.72 - horizon);
 
-    ctx.strokeStyle = canyon ? 'rgba(202, 241, 241, .22)' : colors.foam;
+    ctx.strokeStyle = openOcean ? 'rgba(231, 255, 237, .3)' : canyon ? 'rgba(202, 241, 241, .22)' : colors.foam;
     for (let row = 0; row < 34; row += 1) {
       const y = horizon + (row * 43 + game.scroll * 0.75 + game.visualTime * (10 + row % 4)) % (height - horizon);
       const center = riverCenter(y);
@@ -929,7 +996,7 @@
   window.addEventListener('blur', () => { game.keys.left = false; game.keys.right = false; });
   window.addEventListener('resize', resizeCanvas);
   startButton.addEventListener('click', () => {
-    if (game.state === 'complete' && game.level === 1) startRun(2);
+    if (game.state === 'complete' && game.level < 3) startRun(game.level + 1);
     else startRun(game.level);
   });
   titleStartButton.addEventListener('click', () => startRun(1));
