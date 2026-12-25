@@ -63,12 +63,13 @@ h1 em, .game-message h2 em { color: var(--mint); font-family: 'Fraunces', serif;
 }
 #game-canvas { display: block; width: 100%; height: 100%; }
 
-.hud { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: flex; height: 68px; padding: 0 21px; align-items: center; gap: 34px; background: linear-gradient(180deg, rgba(5, 35, 39, .78), transparent); pointer-events: none; }
+.hud { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: flex; height: 68px; padding: 0 21px; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(180deg, rgba(5, 35, 39, .78), transparent); pointer-events: none; }
 .hud-item { display: flex; flex-direction: column; gap: 3px; }
 .hud-label { color: #d3e0d7; font-size: 8px; letter-spacing: 1.3px; }
 .hud-item strong { font-size: 19px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hud-item small { margin-left: 4px; color: #c0d1c9; font-family: 'DM Mono', monospace; font-size: 9px; font-weight: 400; }
 .speed-readout strong { color: var(--mint); }
+.time-readout strong { font-family: 'DM Mono', monospace; font-size: 15px; font-variant-numeric: tabular-nums; }
 
 .game-message { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px 54px; text-align: center; background: linear-gradient(90deg, rgba(4, 34, 37, .68), rgba(5, 35, 39, .27) 70%); transition: opacity .28s ease, visibility .28s ease; }
 .game-message.is-hidden { visibility: hidden; opacity: 0; pointer-events: none; }
@@ -138,8 +139,9 @@ h1 em, .game-message h2 em { color: var(--mint); font-family: 'Fraunces', serif;
   .game-heading { margin-bottom: 16px; }
   .heading-note { font-size: 10px; }
   .game-frame { height: min(68vh, 600px); min-height: 410px; }
-  .hud { height: 63px; padding: 0 14px; gap: 20px; }
+  .hud { height: 63px; padding: 0 14px; gap: 8px; }
   .hud-item strong { font-size: 17px; }
+  .time-readout strong { font-size: 12px; }
   .game-message { padding-bottom: 95px; }
   .mobile-controls { position: absolute; z-index: 3; right: 14px; bottom: 14px; left: 14px; display: flex; justify-content: space-between; pointer-events: none; }
   .steer-button { width: 54px; height: 46px; border: 1px solid rgba(236, 248, 230, .55); background: rgba(8, 43, 45, .57); color: white; font-size: 22px; touch-action: none; pointer-events: auto; }

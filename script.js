@@ -8,6 +8,7 @@
   const statusLabel = document.querySelector('#status-label');
   const distanceLabel = document.querySelector('#distance');
   const speedLabel = document.querySelector('#speed');
+  const raceTimeLabel = document.querySelector('#race-time');
   const bestLabel = document.querySelector('#best');
   const messageKicker = document.querySelector('#message-kicker');
   const messageTitle = document.querySelector('#message-title');
@@ -67,6 +68,13 @@
     }
   }
 
+  function formatRaceTime(seconds) {
+    const tenths = Math.floor(seconds * 10);
+    const minutes = String(Math.floor(tenths / 600)).padStart(2, '0');
+    const secondsPart = String(Math.floor(tenths / 10) % 60).padStart(2, '0');
+    return `${minutes}:${secondsPart}.${tenths % 10}`;
+  }
+
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
     game.width = Math.max(1, bounds.width);
@@ -117,6 +125,7 @@
     titleScreen.classList.add('is-hidden');
     distanceLabel.textContent = '0';
     speedLabel.textContent = '18';
+    raceTimeLabel.textContent = '00:00.0';
     statusLabel.textContent = 'ON THE WATER';
     message.classList.add('is-hidden');
   }
@@ -205,6 +214,7 @@
     game.particles = game.particles.filter((particle) => particle.life > 0);
     distanceLabel.textContent = String(Math.floor(game.distance));
     speedLabel.textContent = String(Math.round(speed));
+    raceTimeLabel.textContent = formatRaceTime(game.elapsed);
   }
 
   function drawRiver() {
