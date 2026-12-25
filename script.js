@@ -27,6 +27,7 @@
     scroll: 0,
     spawnTimer: 0,
     playerX: 0.5,
+    playerVelocity: 0,
     playerLean: 0,
     obstacles: [],
     particles: [],
@@ -109,6 +110,7 @@
     game.scroll = 0;
     game.spawnTimer = 1.8;
     game.playerX = 0.5;
+    game.playerVelocity = 0;
     game.playerLean = 0;
     game.obstacles = [];
     game.particles = [];
@@ -157,9 +159,21 @@
     game.scroll += speed * delta * 48;
 
     const steering = Number(game.keys.right) - Number(game.keys.left);
-    game.playerLean += (steering - game.playerLean) * Math.min(delta * 9, 1);
-    game.playerX += steering * delta * (0.5 + speed * 0.012);
-    game.playerX = Math.max(0.08, Math.min(0.92, game.playerX));
+    const maxSteeringSpeed = 0.72;
+    game.playerVelocity += steering * 2.8 * delta;
+    game.playerVelocity = Math.max(-maxSteeringSpeed, Math.min(maxSteeringSpeed, game.playerVelocity));
+    if (steering === 0) game.playerVelocity *= Math.exp(-4.8 * delta);
+
+    const boatY = game.height * 0.77;
+    const bankMargin = 26 / game.width;
+    const riverCenterX = riverCenter(boatY) / game.width;
+    const riverHalfWidthX = riverHalfWidth(boatY) / game.width;
+    const leftLimit = riverCenterX - riverHalfWidthX + bankMargin;
+    const rightLimit = riverCenterX + riverHalfWidthX - bankMargin;
+    const nextPlayerX = game.playerX + game.playerVelocity * delta;
+    game.playerX = Math.max(leftLimit, Math.min(rightLimit, nextPlayerX));
+    if (game.playerX !== nextPlayerX) game.playerVelocity = 0;
+    game.playerLean += (game.playerVelocity / maxSteeringSpeed - game.playerLean) * Math.min(delta * 7, 1);
 
     game.spawnTimer -= delta;
     if (game.spawnTimer <= 0) {
@@ -167,7 +181,6 @@
       game.spawnTimer = Math.max(0.52, 0.95 - game.elapsed * 0.008) + Math.random() * 0.36;
     }
 
-    const boatY = game.height * 0.77;
     const boatX = game.playerX * game.width;
     for (const obstacle of game.obstacles) {
       obstacle.y += speed * delta * 43;
