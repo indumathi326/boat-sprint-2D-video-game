@@ -98,14 +98,19 @@
   function makeObstacle() {
     const y = game.height * 0.2 - 22;
     const center = riverCenter(y);
-    const halfWidth = riverHalfWidth(y) * 0.82;
-    const offset = (Math.random() * 1.5 - 0.75) * halfWidth;
-    const buoy = Math.random() < 0.31;
+    const halfWidth = riverHalfWidth(y) * 0.76;
+    const offset = (Math.random() * 1.3 - 0.65) * halfWidth;
+    const typeRoll = Math.random();
+    const type = typeRoll < 0.38 ? 'rock' : typeRoll < 0.7 ? 'log' : 'buoy';
+    const length = type === 'log' ? 38 + Math.random() * 18 : 0;
     game.obstacles.push({
       x: (center + offset) / game.width,
       y,
-      radius: buoy ? 10 : 12 + Math.random() * 7,
-      type: buoy ? 'buoy' : 'rock',
+      radius: type === 'rock' ? 12 + Math.random() * 7 : 10,
+      length,
+      thickness: type === 'log' ? 10 + Math.random() * 4 : 0,
+      rotation: type === 'log' ? (Math.random() - 0.5) * 0.9 : 0,
+      type,
       phase: Math.random() * Math.PI * 2,
       collected: false
     });
@@ -198,9 +203,19 @@
         obstacle.collected = true;
         game.distance += 45;
         addWake(obstacleX, obstacle.y, 12);
-      } else if (obstacle.type === 'rock' && Math.abs(obstacle.y - boatY) < obstacle.radius + 9 && Math.abs(obstacleX - boatX) < obstacle.radius + 12) {
-        endRun();
-        break;
+      } else if (obstacle.type === 'rock' || obstacle.type === 'log') {
+        let collisionX = obstacle.radius + 12;
+        let collisionY = obstacle.radius + 9;
+        if (obstacle.type === 'log') {
+          const cosine = Math.abs(Math.cos(obstacle.rotation));
+          const sine = Math.abs(Math.sin(obstacle.rotation));
+          collisionX = obstacle.length * 0.5 * cosine + obstacle.thickness * 0.5 * sine + 10;
+          collisionY = obstacle.length * 0.5 * sine + obstacle.thickness * 0.5 * cosine + 10;
+        }
+        if (Math.abs(obstacle.y - boatY) < collisionY && Math.abs(obstacleX - boatX) < collisionX) {
+          endRun();
+          break;
+        }
       }
     }
     game.obstacles = game.obstacles.filter((obstacle) => obstacle.y < game.height + 45 && !obstacle.collected);
@@ -367,6 +382,45 @@
       ctx.fill();
       ctx.fillStyle = '#d99852';
       ctx.fillRect(-2, 7, 4, 7);
+    } else if (obstacle.type === 'log') {
+      const halfLength = obstacle.length * 0.5;
+      const endRadius = obstacle.thickness * 0.5;
+      ctx.fillStyle = 'rgba(6, 42, 47, .32)';
+      ctx.beginPath();
+      ctx.ellipse(3, endRadius * 0.65, halfLength + 2, endRadius * 0.8, obstacle.rotation, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(obstacle.rotation + Math.sin(game.elapsed * 1.7 + obstacle.phase) * 0.025);
+      const woodGradient = ctx.createLinearGradient(0, -endRadius, 0, endRadius);
+      woodGradient.addColorStop(0, '#c88b55');
+      woodGradient.addColorStop(0.42, '#875537');
+      woodGradient.addColorStop(1, '#573c31');
+      ctx.fillStyle = woodGradient;
+      ctx.beginPath();
+      ctx.moveTo(-halfLength + endRadius, -endRadius);
+      ctx.lineTo(halfLength - endRadius, -endRadius);
+      ctx.arc(halfLength - endRadius, 0, endRadius, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(-halfLength + endRadius, endRadius);
+      ctx.arc(-halfLength + endRadius, 0, endRadius, Math.PI / 2, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(69, 43, 31, .85)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(231, 179, 112, .8)';
+      ctx.lineWidth = 1;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * (halfLength - endRadius), 0, endRadius * 0.34, endRadius * 0.72, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(64, 115, 77, .9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-9, -endRadius * 0.35);
+      ctx.quadraticCurveTo(-3, -endRadius - 3, 4, -endRadius * 0.25);
+      ctx.stroke();
     } else {
       ctx.fillStyle = 'rgba(6, 42, 47, .35)';
       ctx.beginPath();
