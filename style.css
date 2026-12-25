@@ -70,6 +70,8 @@ h1 em, .game-message h2 em { color: var(--mint); font-family: 'Fraunces', serif;
 .hud-item small { margin-left: 4px; color: #c0d1c9; font-family: 'DM Mono', monospace; font-size: 9px; font-weight: 400; }
 .speed-readout strong { color: var(--mint); }
 .time-readout strong { font-family: 'DM Mono', monospace; font-size: 15px; font-variant-numeric: tabular-nums; }
+.impact-notice { position: absolute; z-index: 4; top: 76px; left: 50%; padding: 9px 13px; border: 1px solid rgba(255, 128, 101, .75); background: rgba(65, 32, 31, .88); color: #ffe4d4; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px; white-space: nowrap; opacity: 0; transform: translate(-50%, -7px); pointer-events: none; transition: opacity .16s ease, transform .16s ease; }
+.impact-notice.is-visible { opacity: 1; transform: translate(-50%, 0); }
 
 .game-message { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px 54px; text-align: center; background: linear-gradient(90deg, rgba(4, 34, 37, .68), rgba(5, 35, 39, .27) 70%); transition: opacity .28s ease, visibility .28s ease; }
 .game-message.is-hidden { visibility: hidden; opacity: 0; pointer-events: none; }

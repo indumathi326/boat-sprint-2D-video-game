@@ -6,6 +6,7 @@
   const message = document.querySelector('#game-message');
   const startButton = document.querySelector('#start-button');
   const statusLabel = document.querySelector('#status-label');
+  const impactNotice = document.querySelector('#impact-notice');
   const distanceLabel = document.querySelector('#distance');
   const speedLabel = document.querySelector('#speed');
   const raceTimeLabel = document.querySelector('#race-time');
@@ -15,6 +16,7 @@
   const messageCopy = document.querySelector('#message-copy');
   const steerLeftButton = document.querySelector('#steer-left');
   const steerRightButton = document.querySelector('#steer-right');
+  let impactNoticeTimer;
 
   const game = {
     width: 0,
@@ -25,8 +27,11 @@
     visualTime: 0,
     elapsed: 0,
     distance: 0,
+    speed: 18,
     scroll: 0,
     spawnTimer: 0,
+    collisionCooldown: 0,
+    hitFlash: 0,
     playerX: 0.5,
     playerVelocity: 0,
     playerLean: 0,
@@ -120,13 +125,18 @@
     game.state = 'running';
     game.elapsed = 0;
     game.distance = 0;
+    game.speed = 18;
     game.scroll = 0;
     game.spawnTimer = 1.8;
+    game.collisionCooldown = 0;
+    game.hitFlash = 0;
     game.playerX = 0.5;
     game.playerVelocity = 0;
     game.playerLean = 0;
     game.obstacles = [];
     game.particles = [];
+    window.clearTimeout(impactNoticeTimer);
+    impactNotice.classList.remove('is-visible');
     titleScreen.classList.add('is-hidden');
     distanceLabel.textContent = '0';
     speedLabel.textContent = '18';
@@ -165,10 +175,38 @@
     }
   }
 
+  function showImpactNotice(speedLoss) {
+    impactNotice.textContent = 'COLLISION · SPEED -' + speedLoss + ' KN';
+    impactNotice.classList.add('is-visible');
+    window.clearTimeout(impactNoticeTimer);
+    impactNoticeTimer = window.setTimeout(() => impactNotice.classList.remove('is-visible'), 900);
+  }
+
+  function addImpactSplash(x, y) {
+    for (let index = 0; index < 18; index += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const velocity = 35 + Math.random() * 95;
+      game.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * velocity,
+        vy: Math.sin(angle) * velocity,
+        life: 0.3 + Math.random() * 0.3,
+        maxLife: 0.6,
+        size: 2 + Math.random() * 2.5,
+        color: index % 3 === 0 ? '#ff8065' : '#fff0b0'
+      });
+    }
+  }
+
   function update(delta) {
     if (game.state !== 'running') return;
     game.elapsed += delta;
-    const speed = Math.min(18 + game.elapsed * 0.34, 34);
+    const targetSpeed = Math.min(18 + game.elapsed * 0.34, 34);
+    game.speed += (targetSpeed - game.speed) * Math.min(delta * 0.8, 1);
+    game.collisionCooldown = Math.max(0, game.collisionCooldown - delta);
+    game.hitFlash = Math.max(0, game.hitFlash - delta * 2.4);
+    const speed = game.speed;
     game.distance += speed * delta * 1.8;
     game.scroll += speed * delta * 48;
 
@@ -212,9 +250,17 @@
           collisionX = obstacle.length * 0.5 * cosine + obstacle.thickness * 0.5 * sine + 10;
           collisionY = obstacle.length * 0.5 * sine + obstacle.thickness * 0.5 * cosine + 10;
         }
-        if (Math.abs(obstacle.y - boatY) < collisionY && Math.abs(obstacleX - boatX) < collisionX) {
-          endRun();
-          break;
+        if (!obstacle.hit && Math.abs(obstacle.y - boatY) < collisionY && Math.abs(obstacleX - boatX) < collisionX) {
+          obstacle.hit = true;
+          if (game.collisionCooldown === 0) {
+            const speedLoss = obstacle.type === 'log' ? 10 : 7;
+            game.speed = Math.max(8, game.speed - speedLoss);
+            game.collisionCooldown = 0.75;
+            game.hitFlash = 1;
+            game.playerVelocity *= -0.35;
+            addImpactSplash(boatX, boatY);
+            showImpactNotice(speedLoss);
+          }
         }
       }
     }
@@ -228,7 +274,7 @@
     }
     game.particles = game.particles.filter((particle) => particle.life > 0);
     distanceLabel.textContent = String(Math.floor(game.distance));
-    speedLabel.textContent = String(Math.round(speed));
+    speedLabel.textContent = String(Math.round(game.speed));
     raceTimeLabel.textContent = formatRaceTime(game.elapsed);
   }
 
@@ -366,6 +412,7 @@
     const y = obstacle.y;
     const bob = Math.sin(game.elapsed * 4 + obstacle.phase) * 2;
     ctx.save();
+    if (obstacle.hit) ctx.globalAlpha = 0.42;
     ctx.translate(x, y + bob);
     if (obstacle.type === 'buoy') {
       ctx.fillStyle = 'rgba(7, 44, 48, .28)';
@@ -452,6 +499,16 @@
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(game.playerLean * 0.2);
+
+    if (game.hitFlash > 0) {
+      ctx.globalAlpha = game.hitFlash * 0.8;
+      ctx.strokeStyle = '#ff8065';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 21 + (1 - game.hitFlash) * 8, 36 + (1 - game.hitFlash) * 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     ctx.globalAlpha = wakePulse;
     ctx.lineCap = 'round';
@@ -575,7 +632,7 @@
   function drawParticles() {
     for (const particle of game.particles) {
       ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife) * 0.55;
-      ctx.fillStyle = '#dcf4e4';
+      ctx.fillStyle = particle.color || '#dcf4e4';
       ctx.beginPath();
       ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
       ctx.fill();
